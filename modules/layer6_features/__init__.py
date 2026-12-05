@@ -1,4 +1,3 @@
-"""Provides   init   functions for the ECG-to-entropy pipeline."""
 from .rcmse_numba import compute_rcmse_fast
 from .dfa_calculator import DFACalculator
 from .feature_processor import FeatureProcessor

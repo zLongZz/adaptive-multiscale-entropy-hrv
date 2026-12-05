@@ -1,4 +1,3 @@
-"""Provides window segmenter functions for the ECG-to-entropy pipeline."""
 import numpy as np
 from typing import List, Dict, Any
 from datetime import datetime, timedelta
@@ -13,11 +12,21 @@ class WindowSegmenter:
         self.min_beats = min_beats
         log_debug(f'[Layer 3] WindowSegmenter initialized: window={window_sec}s, overlap={overlap_ratio}, step={self.step_sec}s, min_beats={min_beats}')
 
-    def segment_windows_with_inventory(self, rr: np.ndarray, rr_ts: np.ndarray, test_datetime: datetime, total_duration_sec: float=None) -> tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    def segment_windows_with_inventory(
+        self,
+        rr: np.ndarray,
+        rr_ts: np.ndarray,
+        test_datetime: datetime,
+        total_duration_sec: float = None,
+    ) -> tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
         if len(rr) != len(rr_ts):
             raise ValueError(f'RR/RR timestamp length mismatch: {len(rr)} != {len(rr_ts)}')
         rr_duration = float(rr_ts[-1]) if len(rr_ts) else 0.0
-        total_duration = float(total_duration_sec) if total_duration_sec is not None and total_duration_sec > 0 else rr_duration
+        total_duration = (
+            float(total_duration_sec)
+            if total_duration_sec is not None and total_duration_sec > 0
+            else rr_duration
+        )
         start_times = []
         current_start = 0
         while current_start + self.window_sec <= total_duration:
@@ -36,12 +45,25 @@ class WindowSegmenter:
             window_datetime = test_datetime + timedelta(seconds=center_t)
             clock_hour = window_datetime.hour
             rr_eligible = len(window_rr) >= self.min_beats
-            base = {'window_idx': idx, 'start_time': start_t, 'end_time': end_t, 'timestamp': window_datetime, 'clock_hour': clock_hour, 'n_beats': len(window_rr), 'layer3_eligible': bool(rr_eligible), 'layer3_reject_reason': '' if rr_eligible else 'insufficient_beats'}
+            base = {
+                'window_idx': idx,
+                'start_time': start_t,
+                'end_time': end_t,
+                'timestamp': window_datetime,
+                'clock_hour': clock_hour,
+                'n_beats': len(window_rr),
+                'layer3_eligible': bool(rr_eligible),
+                'layer3_reject_reason': '' if rr_eligible else 'insufficient_beats',
+            }
             inventory.append(base.copy())
             if rr_eligible:
-                windows.append({**base, 'rr': window_rr.copy(), 'rr_ts': window_rr_ts.copy()})
+                windows.append({
+                    **base,
+                    'rr': window_rr.copy(),
+                    'rr_ts': window_rr_ts.copy(),
+                })
         log_info(f'[Layer 3] Segmented {len(windows)} valid windows (from {len(start_times)} candidates, min_beats={self.min_beats})')
-        return (windows, inventory)
+        return windows, inventory
 
     def segment_windows(self, rr: np.ndarray, rr_ts: np.ndarray, test_datetime: datetime) -> List[Dict[str, Any]]:
         windows, _ = self.segment_windows_with_inventory(rr, rr_ts, test_datetime)

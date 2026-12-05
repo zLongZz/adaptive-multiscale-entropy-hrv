@@ -1,4 +1,3 @@
-"""Provides quality filter functions for the ECG-to-entropy pipeline."""
 import numpy as np
 from typing import List, Dict, Any
 from modules.core.logger import log_info, log_debug, log_warning

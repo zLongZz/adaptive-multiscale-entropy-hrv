@@ -1,4 +1,3 @@
-"""Provides ecg file locator functions for the ECG-to-entropy pipeline."""
 from typing import Optional, Dict
 from pathlib import Path
 import re

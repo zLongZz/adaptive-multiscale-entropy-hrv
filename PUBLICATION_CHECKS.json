@@ -1,0 +1,13 @@
+{
+  "public_version": "3.0.0",
+  "date": "2026-12-05",
+  "frozen_core_source_tree_sha256": "aca3ea81139099a260b55a8d638414d3089929549155780a81bec274df8c1692",
+  "production_files_byte_identical": 62,
+  "core_previous_acceptance_tests_passed": 90,
+  "public_entrypoint_tests_passed": 2,
+  "public_entrypoint_tests_use_synthetic_or_mocked_inputs": true,
+  "code_lock_verification": "pass",
+  "python_ast_parse": "pass",
+  "full_cohort_formal_calculation_started": false,
+  "patient_level_data_included": false
+}

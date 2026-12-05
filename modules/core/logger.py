@@ -1,4 +1,3 @@
-"""Provides logger functions for the ECG-to-entropy pipeline."""
 from loguru import logger
 import sys
 from pathlib import Path
@@ -78,3 +77,13 @@ def log_error(msg: str):
 
 def log_success(msg: str):
     logger.success(msg)
+if __name__ == '__main__':
+    exp_logger = init_logger('../../logs', 'test_logger')
+    exp_logger.log_stage('Test Stage', 'Start')
+    log_info('[TEST] Info message')
+    log_debug('[TEST] Debug message')
+    log_warning('[TEST] Warning message')
+    log_success('[TEST] Success message')
+    exp_logger.log_progress(50, 100, 'samples')
+    exp_logger.log_stage('Test Stage', 'Done')
+    print('\n[TEST] Logger test passed')

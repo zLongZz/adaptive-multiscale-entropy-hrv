@@ -1,4 +1,3 @@
-"""Provides data loader functions for the ECG-to-entropy pipeline."""
 from typing import Dict, Optional, Any, List
 import sys
 from pathlib import Path
@@ -26,7 +25,11 @@ class ECGDataLoader:
         log_info(f'[Layer 1] Created loader for data source: {data_source}')
         return cls(locator)
 
-    def load_single_sample(self, ecg_id: str, leads: Optional[List[str]]=None) -> Optional[Dict[str, Any]]:
+    def load_single_sample(
+        self,
+        ecg_id: str,
+        leads: Optional[List[str]] = None,
+    ) -> Optional[Dict[str, Any]]:
         log_info(f'[Layer 1] Loading sample: {ecg_id}')
         file_info = self.locator.find_by_id(ecg_id)
         if file_info['csv'] is None:
@@ -40,12 +43,35 @@ class ECGDataLoader:
             lead_data = get_lead_dataframe(ecg_df)
             hea_info = parse_hea_info(file_info['hea'])
             sampling_rate = hea_info.get('sampling_rate')
-            csv_duration_seconds = len(ecg_df) / sampling_rate if sampling_rate else None
+            csv_duration_seconds = (
+                len(ecg_df) / sampling_rate if sampling_rate else None
+            )
             hea_duration_seconds = hea_info.get('duration_seconds')
-            duration_delta_seconds = csv_duration_seconds - hea_duration_seconds if csv_duration_seconds is not None and hea_duration_seconds is not None else None
+            duration_delta_seconds = (
+                csv_duration_seconds - hea_duration_seconds
+                if csv_duration_seconds is not None and hea_duration_seconds is not None
+                else None
+            )
             metadata = file_info.get('metadata', {})
             log_info(f'[Layer 1] Loaded {ecg_id}: {ecg_df.shape[0]} samples, {len(lead_data)} leads')
-            return {'ecg_id': ecg_id, 'group': file_info.get('group'), 'group_code': file_info.get('group_code'), 'nyha_grade': file_info.get('nyha_grade'), 'analysis_population': file_info.get('analysis_population'), 'patient_uid': file_info.get('patient_uid'), 'is_death': file_info.get('is_death', 0), 'center_name': file_info.get('center_name'), 'ecg_data': ecg_df, 'lead_data': lead_data, 'hea_info': hea_info, 'csv_n_samples': int(len(ecg_df)), 'csv_duration_seconds': csv_duration_seconds, 'duration_delta_seconds': duration_delta_seconds, 'metadata': metadata, 'file_paths': {'csv': file_info['csv'], 'hea': file_info['hea']}}
+            return {
+                'ecg_id': ecg_id,
+                'group': file_info.get('group'),
+                'group_code': file_info.get('group_code'),
+                'nyha_grade': file_info.get('nyha_grade'),
+                'analysis_population': file_info.get('analysis_population'),
+                'patient_uid': file_info.get('patient_uid'),
+                'is_death': file_info.get('is_death', 0),
+                'center_name': file_info.get('center_name'),
+                'ecg_data': ecg_df,
+                'lead_data': lead_data,
+                'hea_info': hea_info,
+                'csv_n_samples': int(len(ecg_df)),
+                'csv_duration_seconds': csv_duration_seconds,
+                'duration_delta_seconds': duration_delta_seconds,
+                'metadata': metadata,
+                'file_paths': {'csv': file_info['csv'], 'hea': file_info['hea']},
+            }
         except Exception as e:
             log_error(f'[Layer 1] Failed to load {ecg_id}: {str(e)}')
             return None
@@ -76,3 +102,5 @@ class ECGDataLoader:
         else:
             all_ids = self.locator.list_all_ids()
             return {'total_samples': len(all_ids), 'data_source': 'preliminary'}
+if __name__ == '__main__':
+    print('[TEST] Layer 1: data_loader module')

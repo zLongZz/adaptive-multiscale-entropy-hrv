@@ -1,4 +1,3 @@
-"""Provides rcmse numba functions for the ECG-to-entropy pipeline."""
 import numpy as np
 import numba
 from numba import prange
@@ -6,9 +5,11 @@ from typing import Dict, List, Any, Tuple
 from modules.core.logger import log_debug, log_warning
 MIN_VALID_LONG_SCALES: int = 3
 MIN_VALID_SHORT_SCALES: int = 2
-CXI_RATIO_DENOMINATOR_MIN: float = 1e-06
+CXI_RATIO_DENOMINATOR_MIN: float = 1e-6
+
 
 def _compute_cxi_ratio(mse_short: float, mse_long: float) -> float:
+    """使用唯一的近零分母保护计算辅助 CXI 比值。"""
     if not np.isfinite(mse_short) or not np.isfinite(mse_long):
         return np.nan
     if mse_long <= CXI_RATIO_DENOMINATOR_MIN:

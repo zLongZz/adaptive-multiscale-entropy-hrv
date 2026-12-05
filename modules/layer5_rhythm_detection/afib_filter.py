@@ -1,4 +1,3 @@
-"""Provides afib filter functions for the ECG-to-entropy pipeline."""
 import numpy as np
 from typing import Tuple
 from modules.core.logger import log_debug, log_warning

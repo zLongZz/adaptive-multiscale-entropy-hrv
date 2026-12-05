@@ -1,4 +1,3 @@
-"""Provides   init   functions for the ECG-to-entropy pipeline."""
 from .rhythm_classifier import RhythmClassifier
 from .ectopy_detector import EctopyDetector
 from .sinus_interpolator import SinusInterpolator

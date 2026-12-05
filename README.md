@@ -1,61 +1,78 @@
-# Adaptive Multiscale Entropy for Heart Rate Variability
+# Adaptive Multiscale Entropy for Heart Rate Variability — V3.0
 
-This repository provides an independently developed **adaptive multiscale entropy workflow** for extracting nonlinear heart rate variability (HRV) features from long-term ECG recordings. It converts ECG signals to RR intervals, applies rhythm and quality checks, and calculates entropy across multiple RR scales. The outputs are features for subsequent HRV analysis, physiological research, or model development.
+This package extracts RR intervals from long-term ECG recordings, identifies candidate sinus windows, and calculates multiscale entropy and DFA features. V3.0 retains suitable sinus segments within recordings that also contain AF-like windows, so mixed-rhythm recordings can still contribute to research.
 
-The calculation builds on established sample entropy, multiscale entropy, and refined composite multiscale entropy methods [1–4]. In this implementation, “adaptive” means that the similarity tolerance is recalculated from the coarse-grained RR series **at each scale**. The algorithm does not learn from clinical labels or outcomes.
+The 62 production files, including two window-review models, are byte-identical to the accepted **2026-12-05 V3.0 build**. Their hashes and parameters are in `FORMAL_CODE_LOCK.json`; the production source-tree SHA-256 is `aca3ea81139099a260b55a8d638414d3089929549155780a81bec274df8c1692`. `SOURCE_MANIFEST.json` records public-package provenance. See [CHANGELOG.md](CHANGELOG.md) for changes and validation scope.
 
-## Input
+## Processing
 
-- For each recording, a numerical 12-lead `<record_id>.csv` and a matching `<record_id>.hea` header. CSV columns must be ordered `I, II, III, aVR, aVL, aVF, V1, V2, V3, V4, V5, V6`; this release analyses lead II.
-- The HEA header supplies the sampling rate, recording start time, lead information, and sample count.
-- An XLSX metadata file with unique `record_id` (`Record ID` or `记录ID` is also accepted) and `NYHA_std` (`nyha_std` is also accepted). The group field labels outputs; it does not train the entropy calculation. Supported labels are `NYHA_0`, `NYHA_I`, `NYHA_II`, `NYHA_III`, and `NYHA_IV`.
+1. Read the first at most 24 hours of lead II, detect R peaks, and form 900-second windows at 450-second intervals.
+2. Apply frozen RR rhythm and quality rules. Previously uncertain windows also receive auxiliary minute-level and whole-window review using the supplied trained models. Original and reviewed labels are stored separately.
+3. Admit original sinus windows to the primary entropy track after RR quality and native-peak coverage checks. Any head, tail, or internal interval **greater than or equal to 30 seconds without a detected R peak** excludes the window from this track. It does not relabel the rhythm or exclude the patient's other windows.
+4. Calculate RCMSE at RR scales 1–20 and DFA. At each scale, the tolerance is recalculated from the coarse-grained RR series. The entropy formula and parameters are unchanged from V2.0.
+5. Aggregate eligible sinus segments. Record-level primary analysis requires record duration ≥20 hours, ≥20 eligible sinus windows, and window centres spanning ≥12 distinct clock hours. AF-like windows remain in a separate exploratory track.
 
-Input data are supplied by the user and are not included in this package.
+The entropy calculation and primary rhythm rules are deterministic. Auxiliary window review uses trained models; this is **not an entirely rule-only pipeline**. A previously uncertain window reclassified as sinus by those models does not automatically enter the primary sinus entropy track. Group labels and study outcomes do not enter window review inference or entropy calculation.
 
-## License and independent verification
+## Inputs
 
-Copyright (c) 2026 Kai Zheng (School of Biomedical Engineering, Sun Yat-sen University). This repository's code and documentation are available under the [MIT License](LICENSE). You may use, modify, and redistribute them, including for independent verification, provided the copyright and license notice are retained. The license does not cover third-party dependencies or study data.
+- A numeric 12-lead `<record_id>.csv` and matching `<record_id>.hea` for each recording. CSV column order must be `I, II, III, aVR, aVL, aVF, V1, V2, V3, V4, V5, V6`.
+- The HEA header supplies sampling rate, recording start time, lead information and sample count. The accepted study build was checked on 200 Hz input.
+- An XLSX workbook with unique `record_id` (`Record ID` or `记录ID` also accepted) and `NYHA_std` (`nyha_std` also accepted). Supported group labels are `NYHA_0`, `NYHA_I`, `NYHA_II`, `NYHA_III`, `NYHA_IV`; these annotate outputs.
 
-For a reproducible code review, record the Git commit identifier, use the supplied `environment.yml`, and retain the input format and processing settings described here. `SOURCE_MANIFEST.json` identifies the V2.0 source lineage and hashes of the released code files. Clinical data and original ECG recordings are not in this repository; reproducing study-level numerical results requires access to the corresponding study inputs and analysis materials.
+Data are supplied by the user. No original ECG, patient-level clinical data or research output tables are distributed here.
 
-## Environment and use
-
-The included `environment.yml` lists the direct dependencies and versions used for the local package check. Create a separate Conda environment, then run the pipeline from the package directory:
+## Installation and use
 
 ```bash
 conda env create -f environment.yml
-conda activate entropy_v2_public
-python run_entropy.py \
+conda activate entropy_v3_public
+python -B run_entropy.py \
   --data-root /path/to/ecg_csv_hea \
   --metadata-excel /path/to/metadata.xlsx \
   --output-root /path/to/output \
   --n-processes 1
 ```
 
-Add `--record-id RECORD_ID` to process one recording. The output location must be outside the input and package directories. Other operating systems and dependency combinations have not yet been checked.
+Add `--record-id RECORD_ID` for one recording. Outputs must be outside the input and package directories. The launcher creates a new batch directory, verifies the frozen code, runs the core, and validates outputs. Failed attempts are marked explicitly. Restart an interrupted batch in a new directory; old continuation/resume is disabled.
 
-If a quality-controlled RR sequence in **seconds** is already available, the entropy calculation can also be called directly:
+The public launcher uses frozen processing parameters without requiring the original registry hash or cohort size. The original `config/formal_run_profile.py` and formal entry point are retained unchanged for provenance; their original-cohort preflight is intended only for that study. Use `run_entropy.py` for other compatible datasets. Other lead arrangements, operating systems or dependency versions have not been established as equivalent by this release.
+
+For an already quality-controlled RR sequence in seconds:
 
 ```python
 from modules.layer6_features.rcmse_numba import compute_rcmse_fast
-
 features = compute_rcmse_fast(rr_seconds)
 ```
 
-This direct call does not perform ECG-to-RR extraction, rhythm assessment, or full-pipeline quality checks.
+This direct function does not apply ECG extraction, rhythm checks or the native-peak coverage gate.
 
-## Output
+## Outputs and interpretation
 
-The pipeline creates a timestamped directory. `windows/window_features.csv` contains entropy at scales 1–20 (`MSE_1`–`MSE_20`) for eligible 15-minute RR windows, along with short-scale (`MSE_short`, scales 1–5) and long-scale (`MSE_long`, scales 11–20) summaries, related features, and quality indicators. `subjects/subject_features.csv` contains recording-level summaries; status and quality-control files document processed and rejected records or windows.
+Each batch contains a manifest, completion state and `formal_run_acceptance.json`. Results under `stage1_layer07/` include:
 
-Invalid scales or windows may yield missing values. Scales count **RR intervals**, not fixed durations in seconds. The outputs are research features; this package does not provide a clinical diagnosis or a trained risk-prediction model. The public package excludes the internal formal-run profile and study data. `SOURCE_MANIFEST.json` records source provenance and file hashes.
+| File or field | Meaning |
+|---|---|
+| `windows/window_audit.csv` | All nominal windows, original/reviewed rhythm, coverage, exclusions and sinus eligibility |
+| `windows/window_features.csv` | Successful entropy windows in explicitly named sinus or AF-like exploratory tracks |
+| `subjects/subject_features.csv` | Recording-level summaries; select the required track and eligibility flag |
+| `subjects/record_eligibility.csv` | Track-specific record admission decisions |
+| `logs/record_processing_status.csv` | Processing outcomes and exceptions |
+| `peak_coverage_pass` | Native-peak temporal coverage passed; not a clinical rhythm label |
+| `sinus_entropy_usable` / `sinus_run_id` | Eligible primary sinus windows and uninterrupted runs |
 
-## Methodological references
+Scales count RR intervals, not seconds. Windows overlap by 50%; do not multiply their count by 15 minutes to estimate unique usable time. AF-like exploratory outputs must not be pooled into primary sinus entropy analysis. Insufficient or invalid windows remain excluded or have missing features.
 
-References 1–4 underpin the entropy calculation. Reference 5 documents software used for ECG peak detection.
+Local acceptance covered existing-cache regression, targeted original-waveform replay and output integrity. **The new full-cohort formal calculation had not started when this version was published.** This is a research workflow, not a clinical diagnosis system or a new clinical-accuracy validation.
 
-1. Richman JS, Moorman JR. Physiological time-series analysis using approximate entropy and sample entropy. *Am J Physiol Heart Circ Physiol*. 2000;278(6):H2039–H2049. [doi:10.1152/ajpheart.2000.278.6.H2039](https://doi.org/10.1152/ajpheart.2000.278.6.H2039).
-2. Costa M, Goldberger AL, Peng CK. Multiscale entropy analysis of complex physiologic time series. *Phys Rev Lett*. 2002;89(6):068102. [doi:10.1103/PhysRevLett.89.068102](https://doi.org/10.1103/PhysRevLett.89.068102).
-3. Costa M, Goldberger AL, Peng CK. Multiscale entropy analysis of biological signals. *Phys Rev E*. 2005;71(2 Pt 1):021906. [doi:10.1103/PhysRevE.71.021906](https://doi.org/10.1103/PhysRevE.71.021906).
-4. Wu SD, Wu CW, Lin SG, Lee KY, Peng CK. Analysis of complex time series using refined composite multiscale entropy. *Physics Letters A*. 2014;378(20):1369–1374. [doi:10.1016/j.physleta.2014.03.034](https://doi.org/10.1016/j.physleta.2014.03.034).
-5. Makowski D, Pham T, Lau ZJ, Brammer JC, Lespinasse F, Pham H, et al. NeuroKit2: A Python toolbox for neurophysiological signal processing. *Behav Res Methods*. 2021;53(4):1689–1696. [doi:10.3758/s13428-020-01516-y](https://doi.org/10.3758/s13428-020-01516-y).
+## Verification and history
+
+```bash
+python -B -m unittest discover -s tests
+```
+
+Use frozen dependencies and retain the Git commit and input manifest. V2.0 remains available at [its original commit](https://github.com/zLongZz/adaptive-multiscale-entropy-hrv/tree/25cac0653385593df62f5953c38e752239ff1d04). Historical study results remain tied to that version until explicitly recomputed; publishing V3.0 does not replace previously reported V2.0 results.
+
+## License and references
+
+Copyright (c) 2026 Kai Zheng (School of Biomedical Engineering, Sun Yat-sen University). Code, documentation and supplied project model artifacts are distributed under the [MIT License](LICENSE). Third-party dependencies and study data retain their own terms. Methodological and software references are in [REFERENCES.md](REFERENCES.md).

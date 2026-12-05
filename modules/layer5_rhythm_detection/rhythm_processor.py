@@ -1,4 +1,3 @@
-"""Provides rhythm processor functions for the ECG-to-entropy pipeline."""
 import numpy as np
 from typing import Dict, List, Any
 from .rhythm_classifier import RhythmClassifier
@@ -9,7 +8,7 @@ from modules.core.logger import log_info, log_debug, log_warning
 
 class RhythmProcessor:
 
-    def __init__(self, prr31_threshold: float=68.79, cosen_threshold_balanced: float=3.0, cosen_sinus_hv: float=3.2, cv_sinus_hv: float=0.22, cv_threshold_sensitive: float=0.2, cv_threshold_specific: float=0.25, max_ectopy_ratio: float=0.2, classification_policy: str='non_entropy_v2', constant_rr_std_epsilon: float=1e-08, interpolation_variance_ratio_min: float=0.05):
+    def __init__(self, prr31_threshold: float=68.79, cosen_threshold_balanced: float=3.0, cosen_sinus_hv: float=3.2, cv_sinus_hv: float=0.22, cv_threshold_sensitive: float=0.2, cv_threshold_specific: float=0.25, max_ectopy_ratio: float=0.2, classification_policy: str='non_entropy_v2', constant_rr_std_epsilon: float=1e-8, interpolation_variance_ratio_min: float=0.05):
         self.classifier = RhythmClassifier(prr31_threshold=prr31_threshold, cosen_threshold_balanced=cosen_threshold_balanced, cosen_sinus_hv=cosen_sinus_hv, cv_sinus_hv=cv_sinus_hv, cv_threshold_sensitive=cv_threshold_sensitive, cv_threshold_specific=cv_threshold_specific, classification_policy=classification_policy)
         self.ectopy_detector = EctopyDetector()
         self.sinus_interpolator = SinusInterpolator(max_ectopy_ratio=max_ectopy_ratio)
@@ -56,17 +55,57 @@ class RhythmProcessor:
         final_stats = self._rr_statistics(rr_final)
         raw_std = raw_stats['std']
         final_std = final_stats['std']
-        variance_ratio = final_std / raw_std if np.isfinite(raw_std) and raw_std > self.constant_rr_std_epsilon else np.nan
-        near_constant_raw = bool(np.isfinite(raw_std) and raw_std < self.constant_rr_std_epsilon)
-        near_constant_final = bool(np.isfinite(final_std) and final_std < self.constant_rr_std_epsilon)
-        variance_collapse = bool(interpolation_applied and np.isfinite(variance_ratio) and (variance_ratio < self.interpolation_variance_ratio_min))
+        variance_ratio = (
+            final_std / raw_std
+            if np.isfinite(raw_std) and raw_std > self.constant_rr_std_epsilon
+            else np.nan
+        )
+        near_constant_raw = bool(
+            np.isfinite(raw_std) and raw_std < self.constant_rr_std_epsilon
+        )
+        near_constant_final = bool(
+            np.isfinite(final_std) and final_std < self.constant_rr_std_epsilon
+        )
+        variance_collapse = bool(
+            interpolation_applied
+            and np.isfinite(variance_ratio)
+            and variance_ratio < self.interpolation_variance_ratio_min
+        )
         if quality == 'accepted' and variance_collapse:
             quality = 'rejected_interpolation_variance_collapse'
             reason = 'interpolation_variance_collapse'
         elif quality == 'accepted' and near_constant_final:
             quality = 'rejected_near_constant_rr'
             reason = 'near_constant_rr'
-        result = {**window, 'rhythm_type': rhythm_type, 'rhythm_type_legacy': rhythm_type, 'rhythm_label_semantic': 'AF_like' if rhythm_type == 'AFib' else rhythm_type, 'confidence': confidence, 'method': method, 'features': features, 'rr_final': rr_final, 'rr_ts_final': rr_ts_final, 'interpolated': interpolation_applied, 'interpolation_applied': interpolation_applied, 'interpolation_success': interpolation_success, 'processing_reason': reason, 'ectopy_rate': ectopy_rate, 'quality': quality, 'rr_mean_raw_window': raw_stats['mean'], 'rr_std_raw_window': raw_std, 'rr_cv_raw_window': raw_stats['cv'], 'rr_mean_final_window': final_stats['mean'], 'rr_std_final_window': final_std, 'rr_cv_final_window': final_stats['cv'], 'rr_variance_ratio': variance_ratio, 'rr_near_constant_raw': near_constant_raw, 'rr_near_constant_final': near_constant_final, 'interpolation_variance_collapse': variance_collapse, 'classification_policy': rhythm_result.get('classification_policy'), 'score_type': rhythm_result.get('score_type')}
+        result = {
+            **window,
+            'rhythm_type': rhythm_type,
+            'rhythm_type_legacy': rhythm_type,
+            'rhythm_label_semantic': 'AF_like' if rhythm_type == 'AFib' else rhythm_type,
+            'confidence': confidence,
+            'method': method,
+            'features': features,
+            'rr_final': rr_final,
+            'rr_ts_final': rr_ts_final,
+            'interpolated': interpolation_applied,
+            'interpolation_applied': interpolation_applied,
+            'interpolation_success': interpolation_success,
+            'processing_reason': reason,
+            'ectopy_rate': ectopy_rate,
+            'quality': quality,
+            'rr_mean_raw_window': raw_stats['mean'],
+            'rr_std_raw_window': raw_std,
+            'rr_cv_raw_window': raw_stats['cv'],
+            'rr_mean_final_window': final_stats['mean'],
+            'rr_std_final_window': final_std,
+            'rr_cv_final_window': final_stats['cv'],
+            'rr_variance_ratio': variance_ratio,
+            'rr_near_constant_raw': near_constant_raw,
+            'rr_near_constant_final': near_constant_final,
+            'interpolation_variance_collapse': variance_collapse,
+            'classification_policy': rhythm_result.get('classification_policy'),
+            'score_type': rhythm_result.get('score_type'),
+        }
         return result
 
     @staticmethod

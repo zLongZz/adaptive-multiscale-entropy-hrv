@@ -1,4 +1,3 @@
-"""Provides feature processor functions for the ECG-to-entropy pipeline."""
 import numpy as np
 import pandas as pd
 from typing import List, Dict, Any
@@ -42,8 +41,21 @@ class FeatureProcessor:
         rcmse_result = compute_rcmse_fast(rr_final, scales=self.rcmse_scales, m=self.rcmse_m, r_factor=self.rcmse_r_factor, min_length=self.rcmse_min_length)
         dfa_result = self.dfa_calculator.compute(rr_final)
         feature_quality = self._assess_feature_quality(rcmse_result, dfa_result)
-        rcmse_quality, reject_reason = self._diagnose_quality(rr_final, rr_std, rcmse_result, dfa_result)
-        features = {**window, **rcmse_result, **dfa_result, 'rr_n_input': int(len(rr_final)), 'rr_mean_final': rr_mean, 'rr_std_final': rr_std, 'rr_cv_final': rr_cv, 'rcmse_quality': rcmse_quality, 'layer6_reject_reason': reject_reason, 'feature_quality': feature_quality}
+        rcmse_quality, reject_reason = self._diagnose_quality(
+            rr_final, rr_std, rcmse_result, dfa_result
+        )
+        features = {
+            **window,
+            **rcmse_result,
+            **dfa_result,
+            'rr_n_input': int(len(rr_final)),
+            'rr_mean_final': rr_mean,
+            'rr_std_final': rr_std,
+            'rr_cv_final': rr_cv,
+            'rcmse_quality': rcmse_quality,
+            'layer6_reject_reason': reject_reason,
+            'feature_quality': feature_quality,
+        }
         return features
 
     def _diagnose_quality(self, rr_final, rr_std, rcmse_result, dfa_result):
@@ -64,7 +76,7 @@ class FeatureProcessor:
         if not np.isfinite(dfa_alpha2):
             dfa_quality = str(dfa_result.get('DFA_quality', 'unknown')).replace(' ', '_')
             reasons.append(f'dfa_alpha2_missing_{dfa_quality}')
-        return (rcmse_quality, '+'.join(reasons))
+        return rcmse_quality, '+'.join(reasons)
 
     def _assess_feature_quality(self, rcmse_result: Dict, dfa_result: Dict) -> str:
         n_valid_scales = rcmse_result.get('n_valid_scales', 0)

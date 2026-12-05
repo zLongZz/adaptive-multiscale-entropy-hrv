@@ -1,4 +1,3 @@
-"""Provides dfa calculator functions for the ECG-to-entropy pipeline."""
 import numpy as np
 from typing import Dict, Any, Tuple, List
 from scipy import stats
@@ -55,13 +54,33 @@ class DFACalculator:
                 quality = 'warning_out_of_range'
             else:
                 quality = 'good'
-            log_debug(f'[Layer 6] DFA: alpha1={alpha1_slope:.3f}, alpha2={alpha2_slope:.3f}, R2={alpha2_r_squared:.3f}, quality={quality}')
-            return {'DFA_alpha1': alpha1_slope, 'DFA_alpha1_intercept': alpha1_intercept, 'DFA_alpha1_r_squared': alpha1_r_squared, 'DFA_alpha2': alpha2_slope, 'DFA_intercept': alpha2_intercept, 'DFA_r_squared': alpha2_r_squared, 'DFA_slope_8_64': legacy_slope, 'DFA_slope_8_64_intercept': legacy_intercept, 'DFA_slope_8_64_r_squared': legacy_r_squared, 'DFA_quality': quality}
+            log_debug(
+                f'[Layer 6] DFA: alpha1={alpha1_slope:.3f}, '
+                f'alpha2={alpha2_slope:.3f}, R2={alpha2_r_squared:.3f}, '
+                f'quality={quality}'
+            )
+            return {
+                'DFA_alpha1': alpha1_slope,
+                'DFA_alpha1_intercept': alpha1_intercept,
+                'DFA_alpha1_r_squared': alpha1_r_squared,
+                'DFA_alpha2': alpha2_slope,
+                'DFA_intercept': alpha2_intercept,
+                'DFA_r_squared': alpha2_r_squared,
+                'DFA_slope_8_64': legacy_slope,
+                'DFA_slope_8_64_intercept': legacy_intercept,
+                'DFA_slope_8_64_r_squared': legacy_r_squared,
+                'DFA_quality': quality,
+            }
         except Exception as e:
             log_warning(f'[Layer 6] DFA computation failed: {str(e)}')
             return self._empty_dfa_result(f'error: {str(e)}')
 
-    def _fit_range(self, y: np.ndarray, requested_boxes: List[int], rr_length: int) -> Tuple[float, float, float] | None:
+    def _fit_range(
+        self,
+        y: np.ndarray,
+        requested_boxes: List[int],
+        rr_length: int,
+    ) -> Tuple[float, float, float] | None:
         max_box = min(max(requested_boxes), rr_length // 4)
         dynamic_boxes = [n for n in requested_boxes if n <= max_box]
         if len(dynamic_boxes) < 2:
@@ -76,7 +95,7 @@ class DFACalculator:
         if len(log_n) < 2:
             return None
         slope, intercept, r_value, _, _ = stats.linregress(log_n, log_F)
-        return (float(slope), float(intercept), float(r_value ** 2))
+        return float(slope), float(intercept), float(r_value ** 2)
 
     def _generate_dynamic_boxes(self, rr_length: int) -> List[int]:
         max_box = min(self.n_max, rr_length // 4)
@@ -114,7 +133,18 @@ class DFACalculator:
         return F_n
 
     def _empty_dfa_result(self, reason: str) -> Dict[str, Any]:
-        return {'DFA_alpha1': np.nan, 'DFA_alpha1_intercept': np.nan, 'DFA_alpha1_r_squared': np.nan, 'DFA_alpha2': np.nan, 'DFA_intercept': np.nan, 'DFA_r_squared': np.nan, 'DFA_slope_8_64': np.nan, 'DFA_slope_8_64_intercept': np.nan, 'DFA_slope_8_64_r_squared': np.nan, 'DFA_quality': reason}
+        return {
+            'DFA_alpha1': np.nan,
+            'DFA_alpha1_intercept': np.nan,
+            'DFA_alpha1_r_squared': np.nan,
+            'DFA_alpha2': np.nan,
+            'DFA_intercept': np.nan,
+            'DFA_r_squared': np.nan,
+            'DFA_slope_8_64': np.nan,
+            'DFA_slope_8_64_intercept': np.nan,
+            'DFA_slope_8_64_r_squared': np.nan,
+            'DFA_quality': reason,
+        }
 
     def compute_batch(self, rr_list: List[np.ndarray]) -> List[Dict[str, Any]]:
         results = []

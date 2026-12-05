@@ -1,4 +1,3 @@
-"""Provides spatial complexity functions for the ECG-to-entropy pipeline."""
 import numpy as np
 from typing import Dict, List, Any, Optional
 from sklearn.decomposition import PCA

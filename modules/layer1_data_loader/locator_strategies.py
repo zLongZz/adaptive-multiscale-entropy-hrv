@@ -1,4 +1,3 @@
-"""Provides locator strategies functions for the ECG-to-entropy pipeline."""
 from typing import Optional, Dict, List, Generator
 from pathlib import Path
 from abc import ABC, abstractmethod
@@ -6,23 +5,44 @@ import pandas as pd
 import sys
 sys.path.append(str(Path(__file__).parents[2]))
 from modules.core.logger import log_info, log_warning, log_error
-NYHA_ANALYSIS_GROUPS = {'NYHA_0': ('Healthy', 0), 'NYHA_I': ('NYHA I', 1), 'NYHA_II': ('NYHA II', 2), 'NYHA_III': ('NYHA III', 3), 'NYHA_IV': ('NYHA IV', 4)}
+
+
+NYHA_ANALYSIS_GROUPS = {
+    'NYHA_0': ('Healthy', 0),
+    'NYHA_I': ('NYHA I', 1),
+    'NYHA_II': ('NYHA II', 2),
+    'NYHA_III': ('NYHA III', 3),
+    'NYHA_IV': ('NYHA IV', 4),
+}
+
 
 def _analysis_group_from_nyha(nyha_grade) -> tuple:
-    pass
+    pass                          
     if pd.isna(nyha_grade):
-        return ('Unknown', None)
+        return 'Unknown', None
     normalized = str(nyha_grade).strip().upper().replace(' ', '_')
-    aliases = {'0': 'NYHA_0', 'HEALTHY': 'NYHA_0', 'NYHA_1': 'NYHA_I', 'NYHA_2': 'NYHA_II', 'NYHA_3': 'NYHA_III', 'NYHA_4': 'NYHA_IV'}
-    return NYHA_ANALYSIS_GROUPS.get(aliases.get(normalized, normalized), ('Unknown', None))
+    aliases = {
+        '0': 'NYHA_0',
+        'HEALTHY': 'NYHA_0',
+        'NYHA_1': 'NYHA_I',
+        'NYHA_2': 'NYHA_II',
+        'NYHA_3': 'NYHA_III',
+        'NYHA_4': 'NYHA_IV',
+    }
+    return NYHA_ANALYSIS_GROUPS.get(
+        aliases.get(normalized, normalized),
+        ('Unknown', None),
+    )
+
 
 def _analysis_population_from_group_code(group_code) -> str:
-    pass
+    pass                         
     if group_code == 0:
         return 'Healthy'
     if group_code in (1, 2, 3, 4):
         return 'Heart Failure'
     return 'Unknown'
+
 
 def _coerce_integer_code(value):
     if pd.isna(value):
@@ -73,6 +93,12 @@ class FormalLocator(FileLocatorStrategy):
             if record_id_col is None:
                 log_error('[FormalLocator] Record ID column not found')
                 raise ValueError('Record ID column not found')
+            if 'clinical_group' in self.metadata_full:
+                codes = pd.to_numeric(self.metadata_full['clinical_group'], errors='raise')
+                names = {code: name for name, (_, code) in NYHA_ANALYSIS_GROUPS.items()}
+                if not codes.isin(names).all():
+                    raise ValueError("Expected clinical_group codes 0 through 4")
+                self.metadata_full['nyha_std'] = codes.map(names)
             self._nyha_col = None
             for col in ['nyha_std', 'NYHA_std']:
                 if col in self.metadata_full.columns:
@@ -83,12 +109,21 @@ class FormalLocator(FileLocatorStrategy):
                 log_warning("[FormalLocator] 'is_death' column not found in metadata — mortality-related analyses (H4) will be unavailable")
             if self._nyha_col is None:
                 raise ValueError("NYHA column not found (tried: 'nyha_std', 'NYHA_std')")
-            self._patient_uid_col = 'patient_uid' if 'patient_uid' in self.metadata_full.columns else None
+            self._patient_uid_col = (
+                'patient_uid' if 'patient_uid' in self.metadata_full.columns else None
+            )
             if self.metadata_full[record_id_col].duplicated().any():
                 raise ValueError('Duplicate record_id values found in metadata')
             self.metadata_full.set_index(record_id_col, inplace=True)
-            log_info(f"[FormalLocator] Index='{record_id_col}', NYHA='{self._nyha_col}', patient_uid={self._patient_uid_col is not None}, is_death={self._is_death_col is not None}")
-            log_info('[FormalLocator] Analysis groups derive only from NYHA; group_label/is_heart_failure/is_healthy are ignored')
+            log_info(
+                f"[FormalLocator] Index='{record_id_col}', NYHA='{self._nyha_col}', "
+                f"patient_uid={self._patient_uid_col is not None}, "
+                f"is_death={self._is_death_col is not None}"
+            )
+            log_info(
+                "[FormalLocator] Analysis groups derive only from NYHA; "
+                "group_label/is_heart_failure/is_healthy are ignored"
+            )
         except Exception as e:
             log_error(f'[FormalLocator] Failed to load metadata: {e}')
             raise
@@ -147,16 +182,39 @@ class FormalLocator(FileLocatorStrategy):
         group, derived_group_code = _analysis_group_from_nyha(nyha)
         source_group_code = metadata_row.get('group_code', None)
         source_group_code_int = _coerce_integer_code(source_group_code)
-        if derived_group_code is not None and (not pd.isna(source_group_code)) and (source_group_code_int != derived_group_code):
-            log_warning(f'[FormalLocator] {ecg_id}: group_code={source_group_code} conflicts with {nyha}; using {derived_group_code}')
+        if (
+            derived_group_code is not None
+            and not pd.isna(source_group_code)
+            and source_group_code_int != derived_group_code
+        ):
+            log_warning(
+                f'[FormalLocator] {ecg_id}: group_code={source_group_code} '
+                f'conflicts with {nyha}; using {derived_group_code}'
+            )
         group_code = derived_group_code
         analysis_population = _analysis_population_from_group_code(group_code)
         is_death_value = metadata_row.get(self._is_death_col, 0) if self._is_death_col else 0
         is_death = int(not pd.isna(is_death_value) and is_death_value == 1)
-        patient_uid = metadata_row.get(self._patient_uid_col, None) if self._patient_uid_col else None
+        patient_uid = (
+            metadata_row.get(self._patient_uid_col, None)
+            if self._patient_uid_col
+            else None
+        )
         if pd.isna(patient_uid):
             patient_uid = None
-        return {'csv': str(csv_file), 'hea': str(hea_file) if hea_file.exists() else None, 'group': group, 'nyha_grade': nyha, 'group_code': group_code, 'analysis_population': analysis_population, 'patient_uid': patient_uid, 'is_death': is_death, 'center_name': metadata_row.get('center_name', None), 'metadata': metadata_row, 'error': None}
+        return {
+            'csv': str(csv_file),
+            'hea': str(hea_file) if hea_file.exists() else None,
+            'group': group,
+            'nyha_grade': nyha,
+            'group_code': group_code,
+            'analysis_population': analysis_population,
+            'patient_uid': patient_uid,
+            'is_death': is_death,
+            'center_name': metadata_row.get('center_name', None),
+            'metadata': metadata_row,
+            'error': None,
+        }
 
     def list_all_ids(self) -> List[str]:
         return self.metadata.index.tolist()
