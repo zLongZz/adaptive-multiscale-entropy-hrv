@@ -1,4 +1,3 @@
-"""Provides utils functions for the ECG-to-entropy pipeline."""
 import pickle
 import json
 from pathlib import Path
@@ -79,3 +78,18 @@ def save_config_snapshot(config: Any, output_path: str):
     import sys
     snapshot = {'experiment_id': create_experiment_id(), 'timestamp': datetime.now().isoformat(), 'config': config.to_dict() if hasattr(config, 'to_dict') else str(config), 'software_versions': {'python': sys.version, 'numpy': __import__('numpy').__version__, 'scipy': __import__('scipy').__version__, 'pandas': __import__('pandas').__version__}}
     save_json(snapshot, output_path)
+if __name__ == '__main__':
+    print('[TEST] Testing utils...')
+    test_dir = ensure_dir('../../outputs/test')
+    print(f'[TEST] Created dir: {test_dir}')
+    dt = parse_datetime_flexible('2018-06-13 08:30:00')
+    print(f'[TEST] Parsed datetime: {dt}')
+    n_proc = get_optimal_n_processes()
+    print(f'[TEST] Optimal processes: {n_proc}')
+    exp_id = create_experiment_id()
+    print(f'[TEST] Experiment ID: {exp_id}')
+    test_data = {'test': 'data', 'number': 123}
+    save_json(test_data, '../../outputs/test/test.json')
+    loaded_data = load_json('../../outputs/test/test.json')
+    assert loaded_data == test_data
+    print('\n[TEST] Utils test passed')

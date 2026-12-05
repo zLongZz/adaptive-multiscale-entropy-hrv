@@ -1,4 +1,3 @@
-"""Provides sinus confidence scorer functions for the ECG-to-entropy pipeline."""
 import numpy as np
 from typing import Dict, Any, Tuple
 from scipy.stats import kurtosis
@@ -45,7 +44,14 @@ class SinusConfidenceScorer:
         d1 = self._score_rhythm_classifier(rhythm_type, confidence)
         d2 = self._score_rr_regularity(rr_final)
         d3 = self._score_ectopy(ectopy_rate)
-        d4 = self._score_interpolation(rr_final, rr_original, rhythm_type, interpolation_success, interpolation_applied, processing_reason)
+        d4 = self._score_interpolation(
+            rr_final,
+            rr_original,
+            rhythm_type,
+            interpolation_success,
+            interpolation_applied,
+            processing_reason,
+        )
         d5 = self._score_plausibility(rr_final)
         scs = self.weights['rhythm_classifier'] * d1 + self.weights['rr_regularity'] * d2 + self.weights['ectopy'] * d3 + self.weights['interpolation'] * d4 + self.weights['plausibility'] * d5
         dimension_scores = {'D1_rhythm_classifier': d1, 'D2_rr_regularity': d2, 'D3_ectopy': d3, 'D4_interpolation': d4, 'D5_plausibility': d5}
@@ -89,7 +95,7 @@ class SinusConfidenceScorer:
             pnn50_score = max(0.0, pnn50 / self.pnn50_lower)
         else:
             pnn50_score = max(0.0, 1.0 - (pnn50 - self.pnn50_upper) / 30.0)
-        if np.std(rr_clean) < 1e-08:
+        if np.std(rr_clean) < 1e-8:
             kurt_score = 0.5
         else:
             try:

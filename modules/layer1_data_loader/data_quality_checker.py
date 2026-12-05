@@ -1,4 +1,3 @@
-"""Provides data quality checker functions for the ECG-to-entropy pipeline."""
 import pandas as pd
 from typing import Dict
 from pathlib import Path
@@ -24,3 +23,5 @@ def check_all_files(data_root: str) -> pd.DataFrame:
         checks = check_file_integrity(file_info['csv_path'])
         results.append({'ecg_id': file_info['ecg_id'], 'group': file_info['group'], **checks})
     return pd.DataFrame(results)
+if __name__ == '__main__':
+    print('[TEST] Layer 1: data_quality_checker module')

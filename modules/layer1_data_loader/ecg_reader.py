@@ -1,4 +1,3 @@
-"""Provides ecg reader functions for the ECG-to-entropy pipeline."""
 from typing import Iterator, Dict, List, Optional, Tuple
 import pandas as pd
 from pathlib import Path
@@ -14,15 +13,26 @@ def _resolve_leads(lead_names: Optional[List[str]]) -> Tuple[List[str], List[int
     if unknown:
         raise ValueError(f'Unknown ECG leads: {unknown}')
     ordered = sorted(((LEAD_NAMES.index(lead), lead) for lead in requested))
-    return ([lead for _, lead in ordered], [idx for idx, _ in ordered])
+    return [lead for _, lead in ordered], [idx for idx, _ in ordered]
 
-def read_ecg_chunks(csv_path: str, chunk_size: int=1000000, lead_names: Optional[List[str]]=None) -> Iterator[pd.DataFrame]:
+
+def read_ecg_chunks(
+    csv_path: str,
+    chunk_size: int = 1000000,
+    lead_names: Optional[List[str]] = None,
+) -> Iterator[pd.DataFrame]:
+
     selected_names, selected_indices = _resolve_leads(lead_names)
 
     def _yield_clean(df: pd.DataFrame) -> Iterator[pd.DataFrame]:
         if df.shape[1] != len(selected_names):
-            log_warning(f'[Layer 1] CSV selected column mismatch: {df.shape[1]} != {len(selected_names)}')
+            log_warning(
+                f'[Layer 1] CSV selected column mismatch: '
+                f'{df.shape[1]} != {len(selected_names)}'
+            )
             return
+                                       
+                             
         df = df.copy()
         df.columns = selected_names
         yield df.reset_index(drop=True)
@@ -38,7 +48,11 @@ def read_ecg_chunks(csv_path: str, chunk_size: int=1000000, lead_names: Optional
             for cleaned in _yield_clean(chunk):
                 yield cleaned
 
-def read_ecg_complete(csv_path: str, chunk_size: int=1000000, lead_names: Optional[List[str]]=None) -> pd.DataFrame:
+def read_ecg_complete(
+    csv_path: str,
+    chunk_size: int = 1000000,
+    lead_names: Optional[List[str]] = None,
+) -> pd.DataFrame:
     chunks = []
     total_rows = 0
     for chunk in read_ecg_chunks(csv_path, chunk_size, lead_names=lead_names):
@@ -74,8 +88,13 @@ def _detect_numeric_start_row(csv_path: str, max_probe_lines: int=50) -> int:
         return 0
 
 def get_lead_dataframe(ecg_df: pd.DataFrame) -> Dict[str, pd.Series]:
-    if all((str(col) in LEAD_NAMES for col in ecg_df.columns)):
+    if all(str(col) in LEAD_NAMES for col in ecg_df.columns):
         return {str(col): ecg_df[col].to_numpy(copy=False) for col in ecg_df.columns}
     if ecg_df.shape[1] == 12:
-        return {lead_name: ecg_df.iloc[:, i].to_numpy(copy=False) for i, lead_name in enumerate(LEAD_NAMES)}
+        return {
+            lead_name: ecg_df.iloc[:, i].to_numpy(copy=False)
+            for i, lead_name in enumerate(LEAD_NAMES)
+        }
     return {}
+if __name__ == '__main__':
+    print('[TEST] Layer 1: ecg_reader module')

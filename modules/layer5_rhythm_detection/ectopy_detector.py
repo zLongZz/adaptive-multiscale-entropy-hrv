@@ -1,4 +1,3 @@
-"""Provides ectopy detector functions for the ECG-to-entropy pipeline."""
 import numpy as np
 from typing import Tuple, List
 from modules.core.logger import log_debug, log_warning

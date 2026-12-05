@@ -1,4 +1,3 @@
-"""Provides coverage filter functions for the ECG-to-entropy pipeline."""
 import numpy as np
 import pandas as pd
 from typing import Tuple, Dict

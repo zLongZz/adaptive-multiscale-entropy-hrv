@@ -1,4 +1,3 @@
-"""Provides sinus interpolator functions for the ECG-to-entropy pipeline."""
 import numpy as np
 from scipy.interpolate import CubicSpline
 from typing import Tuple

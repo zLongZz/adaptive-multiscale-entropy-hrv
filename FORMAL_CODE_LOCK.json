@@ -1,0 +1,393 @@
+{
+  "active_parameters": {
+    "identifiers": {
+      "pipeline_version": "entropy_v3_0_formal_minimal_20261205",
+      "formal_profile_id": "segment_first_window_review_v3_0_20261125",
+      "eligibility_policy_id": "segment_first_20261125"
+    },
+    "dataset_contract": {
+      "profile_id": "segment_first_window_review_v3_0_20261125",
+      "expected_metadata_sha256": "6b9423b5a785a33e05d883e0d4677156bc4065771aaef69274b2144af9672f33",
+      "expected_record_count": 2011,
+      "expected_patient_count": 1821,
+      "expected_nyha_counts": {
+        "NYHA_0": 679,
+        "NYHA_I": 404,
+        "NYHA_II": 530,
+        "NYHA_III": 234,
+        "NYHA_IV": 164
+      },
+      "expected_center_counts": {
+        "中山大学孙逸仙纪念医院": 1289,
+        "中国医学科学院北京阜外医院": 207,
+        "上海交通大学瑞金医院": 197,
+        "复旦大学附属中山医院": 163,
+        "南京大学附属鼓楼医院": 155
+      },
+      "minimum_free_disk_gib": 30.0
+    },
+    "formal_run_config": {
+      "lead_name": "II",
+      "window_sec": 900,
+      "lambda_param": 500.0,
+      "r_factor": 0.15,
+      "interpolation_threshold": 0.2,
+      "min_length": 30,
+      "min_distance": 0.3,
+      "skip_detrend": true,
+      "quality_tier": "sinus_strict",
+      "write_window_csv": true,
+      "export_window_rr": true,
+      "export_record_rr_cache": true,
+      "rr_detector_mode": "robust",
+      "rr_chunk_sec": 3600.0,
+      "rr_chunk_overlap_sec": 10.0,
+      "rr_polarity_mode": "auto",
+      "fallback_leads": [],
+      "analysis_policy": "dual_track_v2",
+      "rhythm_classification_policy": "non_entropy_v2",
+      "primary_duration_hours": 20.0,
+      "sensitivity_duration_hours": 18.0,
+      "analysis_duration_policy": "first_24h",
+      "analysis_duration_hours": 24.0,
+      "constant_rr_std_epsilon": 1e-08,
+      "interpolation_variance_ratio_min": 0.05
+    },
+    "layer2_rr_extraction": {
+      "detector": {
+        "neurokit_method": "neurokit",
+        "detector_mode": "robust",
+        "chunk_duration_sec": 3600.0,
+        "chunk_overlap_sec": 10.0,
+        "polarity_mode": "auto",
+        "r_peak_min_distance_sec": 0.3
+      },
+      "quality_profile": {
+        "tier_name": "sinus_strict",
+        "min_rr_count": 100,
+        "rr_physiological_range": [
+          0.3,
+          2.0
+        ],
+        "window_rr_min": 100,
+        "scs_threshold": 0.55,
+        "skip_high_afib": true,
+        "afib_confidence_high": 0.85,
+        "cxi_afib_filter": true,
+        "cxi_afib_threshold": 1.5,
+        "mse_valid_range": [
+          0.1,
+          3.0
+        ],
+        "dfa_valid_range": [
+          0.3,
+          2.0
+        ],
+        "min_windows_threshold": 7
+      }
+    },
+    "layer3_windowing": {
+      "peak_coverage_policy_id": "native_peak_gap_lt30s_v3_0_20261205",
+      "maximum_peak_gap_seconds_exclusive": 30.0,
+      "window_sec": 900,
+      "overlap_ratio": 0.5,
+      "step_sec": 450,
+      "min_beats_raw_window": 600,
+      "min_rr_after_cleaning": 100,
+      "clock_strata": 24,
+      "keep_all_windows": true,
+      "analysis_duration_policy": "first_24h",
+      "analysis_duration_hours": 24.0,
+      "duration_truncation_tolerance_seconds": 1.0
+    },
+    "layer4_preprocessing": {
+      "skip_detrend": true,
+      "deprecated_lambda_recorded_only": 500.0
+    },
+    "layer5_window_review": {
+      "policy": {
+        "input_label": "Uncertain",
+        "window_seconds": 900,
+        "minute_seconds": 60,
+        "minimum_window_intervals": 600,
+        "minimum_minute_intervals": 40,
+        "minimum_valid_minutes": 12,
+        "minimum_supporting_minute_score": 0.7,
+        "mixed_minimum_minutes_each": 2,
+        "mixed_minimum_whole_score": 0.8,
+        "sinus_minimum_minutes": 15,
+        "af_minimum_minutes": 14,
+        "pure_minimum_whole_score": 0.5,
+        "opposing_minute_score": 0.5,
+        "maximum_opposing_minutes": 1,
+        "triage_primary_cutoff": 0.68,
+        "triage_sensitivity_cutoff": 0.59,
+        "local_candidate_minute_score": 0.9,
+        "local_candidate_consecutive_minutes": 5
+      },
+      "model_sha256": {
+        "whole_window.joblib": "3eb9584b2168a568c01957299e1f77d47d762cbbdae5896c119ae9494d25b5bf",
+        "minute.joblib": "bc781a59f29fcb48210dfdf3bad2d9b50577b1a2bb5d9c426bada17df4c1b9ad"
+      },
+      "output_use": "screening_candidates_only"
+    },
+    "layer5_rhythm": {
+      "processor": {
+        "prr31_threshold": 68.79,
+        "cosen_threshold_balanced": 3.0,
+        "cosen_sinus_hv": 3.2,
+        "cv_sinus_hv": 0.22,
+        "cv_threshold_sensitive": 0.2,
+        "cv_threshold_specific": 0.25,
+        "max_ectopy_ratio": 0.2,
+        "classification_policy": "non_entropy_v2",
+        "constant_rr_std_epsilon": 1e-08,
+        "interpolation_variance_ratio_min": 0.05
+      },
+      "non_entropy_v2_internal_rules": {
+        "primary_af_prr31_min_percent": 68.79,
+        "primary_af_cv_min": 0.2,
+        "secondary_af_prr31_min_percent": 40.0,
+        "secondary_af_cv_min": 0.25,
+        "clear_sinus_prr31_max_percent_exclusive": 40.0,
+        "clear_sinus_cv_max_exclusive": 0.15
+      },
+      "ectopy_detector": {
+        "iqr_factor": 1.5,
+        "window_size": 50
+      },
+      "sinus_interpolator": {
+        "max_ectopy_ratio": 0.2,
+        "extrapolate": false,
+        "output_clip_rr_sec": [
+          0.3,
+          2.0
+        ],
+        "minimum_normal_beats": 3
+      },
+      "af_like_filter": {
+        "extreme_lower": 0.2,
+        "extreme_upper": 2.5,
+        "min_remaining_ratio": 0.7
+      },
+      "sinus_confidence_score_descriptive_only": {
+        "weight_rhythm_classifier": 0.4,
+        "weight_rr_regularity": 0.25,
+        "weight_ectopy": 0.15,
+        "weight_interpolation": 0.1,
+        "weight_plausibility": 0.1,
+        "cv_delta_excellent": 0.3,
+        "cv_delta_good": 0.5,
+        "cv_delta_fair": 0.8,
+        "pnn50_lower": 5.0,
+        "pnn50_upper": 70.0,
+        "ectopy_excellent": 0.01,
+        "ectopy_good": 0.05,
+        "ectopy_fair": 0.1,
+        "interp_excellent": 0.05,
+        "interp_good": 0.1,
+        "interp_fair": 0.2,
+        "hr_min_normal": 0.5,
+        "hr_max_normal": 1.5,
+        "hr_min_extended": 0.4,
+        "hr_max_extended": 2.0,
+        "cv_rr_min_normal": 0.05,
+        "cv_rr_max_normal": 0.2,
+        "cv_rr_max_extended": 0.3
+      }
+    },
+    "layer6_features": {
+      "rcmse_and_dfa": {
+        "rcmse_scales": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20
+        ],
+        "rcmse_m": 2,
+        "rcmse_r_factor": 0.15,
+        "rcmse_min_length": 30,
+        "dfa_n_min": 8,
+        "dfa_n_max": 64
+      },
+      "rcmse_min_rr_required": 600,
+      "rcmse_min_valid_short_scales": 2,
+      "rcmse_min_valid_long_scales": 3,
+      "rcmse_constant_signal_std_epsilon": 1e-10,
+      "cxi_ratio_denominator_min": 1e-06,
+      "dfa": {
+        "n_min": 8,
+        "n_max": 64,
+        "min_rr_length": 128,
+        "alpha1_boxes": [
+          4,
+          6,
+          8,
+          12,
+          16
+        ],
+        "alpha2_boxes": [
+          16,
+          24,
+          32,
+          48,
+          64
+        ],
+        "legacy_boxes": [
+          8,
+          12,
+          16,
+          24,
+          32,
+          48,
+          64
+        ],
+        "quality_r_squared_min": 0.95,
+        "quality_slope_range": [
+          0.0,
+          2.0
+        ]
+      },
+      "feature_quality_valid_scales": {
+        "poor_below": 10,
+        "warning_below": 15
+      },
+      "range_flags_only": {
+        "mse_valid_range": [
+          0.1,
+          3.0
+        ],
+        "dfa_valid_range": [
+          0.3,
+          2.0
+        ],
+        "cxi_af_like_threshold": 1.5
+      }
+    },
+    "layer7_eligibility": {
+      "policy_id": "segment_first_20261125",
+      "thresholds": {
+        "primary_duration_hours": 20.0,
+        "sensitivity_duration_hours": 18.0,
+        "min_entropy_windows": 20,
+        "min_acceptance_ratio": 0.5,
+        "min_clock_hours": 12,
+        "sinus_predominance_ratio": 0.8,
+        "diurnal_min_clock_hours": 20,
+        "legacy_min_windows": 20,
+        "legacy_min_acceptance_ratio": 0.5
+      },
+      "sinus_primary_coverage": [
+        "fixed_lead_II",
+        "primary_duration_hours",
+        "min_entropy_windows",
+        "min_clock_hours"
+      ],
+      "sinus_strict_sensitivity_extra_gates": [
+        "min_acceptance_ratio",
+        "sinus_predominance_ratio"
+      ],
+      "sinus_run_breaks": [
+        "unusable_window",
+        "missing_nominal_index",
+        "nonadjacent_window_start"
+      ],
+      "aggregation_method": "median",
+      "variability_method": "iqr"
+    }
+  },
+  "created_at_utc": "2026-12-05T09:07:21.586961+00:00",
+  "release_status": "formal_frozen",
+  "upstream_version": "V3.0 frozen 20261204",
+  "upstream_tree_sha256": "cfdd14a64f773f8593e68b9486c8e1ba77767d737f9aaccd580109bfd40a66fb",
+  "description": "V3.0 formal build: native peak coverage admission and fresh-attempt execution with semantic acceptance.",
+  "formal_code_lock_id": "entropy_v3_0_formal_minimal_lock_20261205",
+  "locked_source_roots": [
+    "config",
+    "modules",
+    "scripts"
+  ],
+  "schema": "formal_code_lock_v1",
+  "source_file_count": 62,
+  "source_files": {
+    "config/__init__.py": "9f56e761d79bfdb34304a012586cb04d16b435ef6130091a97702e559260a2f2",
+    "config/config_formal.py": "d3ba9220143fdf097ebee4ed42cd19866ca2be5b7d083b239c167ab8bf575248",
+    "config/formal_code_lock.py": "22ce4860f9873c7365ecc62f7d500c90ea5fd416ca48eafe6b9be7ae82075dd3",
+    "config/formal_run_profile.py": "79bfa2f1fb9fe1bf655843f783c5d5000ad2259446427ed489c1d94be5c8b9c9",
+    "modules/core/__init__.py": "b924c71b423021c1fc135243cd46984d87a2821cf344386b3b4dde407ce6daaa",
+    "modules/core/logger.py": "72d8a78daa57569cd1c13fa1ad403ff566430de54615e34e990ca1fcbc33ce8b",
+    "modules/core/utils.py": "ef63acd2aa082c138afa286f3554d4469d506b68ae5fbf5004a74468cdc9e329",
+    "modules/layer1_5_parameter_calibration/__init__.py": "616b4e2a89eb4127695cdfa36945c395b75b70417034a4aff17340fc4a99bfc4",
+    "modules/layer1_5_parameter_calibration/adaptive_optimizer.py": "0b9a0aa73614096c93c7453aabf6d84ec6e6f1e2fe3ad3057ad94112c3bb524d",
+    "modules/layer1_5_parameter_calibration/calibration_reporter.py": "56bc0e3370aee68b157e1242cc66cfebca80b77d0e495dfbfd0bded6da2a0e1f",
+    "modules/layer1_5_parameter_calibration/cohort_profiler.py": "658f50704dd4cc0e08a6611cb3b9f435953d9420598fbe4e5653a11d48269887",
+    "modules/layer1_5_parameter_calibration/data_profiler.py": "501a69424652788c7aa857bdf5e670874fd1ce3e724f1626b91efbfc9bc19c49",
+    "modules/layer1_5_parameter_calibration/literature_priors.py": "d39e025c0166aae7a56b184583fe3e1b50b7227fc515315fe212f595fb79bc9d",
+    "modules/layer1_5_parameter_calibration/performance_evaluator.py": "ab85b7b5900ca21b28f8e180d2fd0dba89cbdad4522b0ff3c1f29b991d7703d1",
+    "modules/layer1_5_parameter_calibration/pipeline_integration.py": "39cbd577404c7585f975ce7d06e62dfa6a632e891250dc51ec8ed954671365fd",
+    "modules/layer1_data_loader/__init__.py": "6d9096ed3d9feddbe0c3b1f4e47a11fc0aaa2444be92265021e5508b6b38f6cb",
+    "modules/layer1_data_loader/data_loader.py": "2a6a08482a13eff9957187b0d4579bf035a05511fc11c31fa8b2df01e0ee8451",
+    "modules/layer1_data_loader/data_quality_checker.py": "9bd4333155fd8270a379bc2b5c392b4f7fec6664496d66be98668ad8bea27a49",
+    "modules/layer1_data_loader/ecg_file_locator.py": "526e7c463dec5ac9d929e140ab71037ba8c48d612123d875f0d2d52fabdc28a3",
+    "modules/layer1_data_loader/ecg_reader.py": "a90ebc8bb6aa268a232f921f7af6f1630c0c2ec225c0f6c1fda94d2d255cd893",
+    "modules/layer1_data_loader/hea_parser.py": "53dd8ad0554c606ecbbb2cc367d057781897df97361a81e13e4a42bd4d7d0943",
+    "modules/layer1_data_loader/locator_strategies.py": "fc73e32cd096c598d7384d0b91df4a3cd2b8f16fa8e041ef82ca2dd3ce98b34f",
+    "modules/layer2_rr_extraction/__init__.py": "8feb6ffbd9a651df1340af3bce9d570f2ef50aa46f99d55d1d7684ec199fef29",
+    "modules/layer2_rr_extraction/advanced_rr_detector.py": "de0dd2fda0be5155a425c2fcca1266dbe87b25429ccbb193e961c36fc8a30b91",
+    "modules/layer2_rr_extraction/quality_profiles.py": "ec36ff20e0b844b1a4cc51d27fd00df8edc5dffe9592bed2613c36209fa583f2",
+    "modules/layer3_segmentation/__init__.py": "2734fa8be5c7cc7589ab324709e5a83d47c68db2968e473ddb74d0c49e0fc7d3",
+    "modules/layer3_segmentation/clock_sampler.py": "020d116a987bb6f6858ef12de61a8914df95f1baa4632da700ed1b12beefc786",
+    "modules/layer3_segmentation/peak_coverage.py": "47db8f107327c1a1f185ad11bf9d3c19c87ee79ea5efa25dc6280d93d7059d11",
+    "modules/layer3_segmentation/quality_filter.py": "49f79c4983405e19e2602cdae0cc60c0e9ffabd5ba5971f0e8ba7fe335deee2d",
+    "modules/layer3_segmentation/window_segmenter.py": "329efe6a072cdec6e77adee60190962a021f681b92f667e26f0fd5f5e6fa35df",
+    "modules/layer4_preprocessing/__init__.py": "cf79b32bfddc5d4c6ea99ff41994d2e4780138c475e093ece609dab1a1513fde",
+    "modules/layer4_preprocessing/smoothness_detrending.py": "adaeffc6f8d98a910e7f311b0386434b6de476d3898cdf3dec0b64d6060f43a9",
+    "modules/layer5_rhythm_detection/__init__.py": "653bd70700b3ac58802b015a0df4f00d0958847bce2c9592d0896b6a1d2161d9",
+    "modules/layer5_rhythm_detection/afib_filter.py": "7b974362e26e8ba7a913e88676925be48c2e73c7e5235b7c629a212df4cb074e",
+    "modules/layer5_rhythm_detection/ectopy_detector.py": "90a97f53d037004a91c841fd903d820c5ed5bbb8f08e7c630d37a6a738eb35c1",
+    "modules/layer5_rhythm_detection/review_models/minute.joblib": "bc781a59f29fcb48210dfdf3bad2d9b50577b1a2bb5d9c426bada17df4c1b9ad",
+    "modules/layer5_rhythm_detection/review_models/whole_window.joblib": "3eb9584b2168a568c01957299e1f77d47d762cbbdae5896c119ae9494d25b5bf",
+    "modules/layer5_rhythm_detection/review_rr_features.py": "a8363e334999acdf28700273e1fefddbf3a0df2a774ea7e1948aa85f1903a19a",
+    "modules/layer5_rhythm_detection/rhythm_classifier.py": "e87a25b311000953f3adc22730df727c630aed84a9946dff5d52655dd483b321",
+    "modules/layer5_rhythm_detection/rhythm_processor.py": "bd2b83874b945a6e78758d7e66ed2136624dd3b7afcd7ea5d86506bbe480490a",
+    "modules/layer5_rhythm_detection/sinus_confidence_scorer.py": "e31647ce73bdfd3a5394f1a6bcc45b59206c60fb637919c7829ad8f6e2701191",
+    "modules/layer5_rhythm_detection/sinus_interpolator.py": "e6da259a47d3d9b55ac341ae81db3f212bd1ededd3d71f898cce1c489f79a5b2",
+    "modules/layer5_rhythm_detection/window_review.py": "7b621d655dd0b786409e701d81c68604321682976a23f0f87df7a6eed9e1a749",
+    "modules/layer6_features/__init__.py": "450dcd7ad8413f2001b04da6e85b6282c2910a883a9003673b0f619691abf43d",
+    "modules/layer6_features/dfa_calculator.py": "e9db5523c5dcea91a5ad53cd67a5d6250f2385cd4e6045609cef4e71b48d1d5a",
+    "modules/layer6_features/feature_processor.py": "f8461d7dd558b3b53160540a762bd588c875d082f718975655f9894a0e9d5205",
+    "modules/layer6_features/rcmse_numba.py": "cb7bafabb2df5b7c13b3c6b1e7bbadb38d51ebf1ada83e12e2dbb7f0d2611470",
+    "modules/layer6_features/spatial_complexity.py": "3d29e714ed1e977269c1e174fa7c7f4b2670bd8949d861a324679b11b52ad50c",
+    "modules/layer7_aggregation/__init__.py": "d43de0f7b14595e0b196cf8dd7a03c0ed6a1152bf25e92e1d126750fc37a416b",
+    "modules/layer7_aggregation/coverage_filter.py": "1a6a4a9f4fd695324d02791ce7f1b064e017b593f3276320f9a74823c88917d3",
+    "modules/layer7_aggregation/record_eligibility.py": "66b55e6003c3b193da923e0f14c6834424b7a26d9f62221c734bff6a4600a8fa",
+    "modules/layer7_aggregation/record_rr_exporter.py": "26554a04b0a04e5cf1e2859b4d6cc9d3ccccc5a796c003efa0174f6b33c2877d",
+    "modules/layer7_aggregation/segment_first.py": "763b4f43504aae08cb4df1da438660584ae18c3eb121b24d8da4a5c778b68ccc",
+    "modules/layer7_aggregation/subject_aggregator.py": "07ec1b7fccbae0b2e948034aa68a5830b1e1db9c751685e065c74b6891f982a6",
+    "modules/layer7_aggregation/window_rr_exporter.py": "edf574501048c0e3a596129303bab9629254e38969d14187b7de39561861db93",
+    "scripts/__init__.py": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+    "scripts/formal_run_safety.py": "b2121b8b228781901e8002b366a156da6619af7505b808ecadd6ecd39b1abe5e",
+    "scripts/pipeline_runner.py": "64bd1a3434030e94120c58d24d87f08d34c9b3cf0243e813df1d1ede59abe00d",
+    "scripts/replay_segment_first.py": "02540e7bbafcffd4f2c8d555089bd8a7b1ec4326690638cf883ac10a37bc28e1",
+    "scripts/replay_window_review.py": "2a4d423994281350740bdfa9ab1e136ff1c645d87d252ed5a2d13d4ebe21b9dd",
+    "scripts/run_entropy_feature_extraction.py": "d23680e6bcea28fee4e7086753aba136c1f4e176325c8a100de6abef18c0ba06",
+    "scripts/validate_formal_run.py": "38e5c3e7eabb8987fbdc9ddb14b545e80ee953b014ab7b54c8e46ff916640b56"
+  },
+  "source_tree_sha256": "aca3ea81139099a260b55a8d638414d3089929549155780a81bec274df8c1692"
+}

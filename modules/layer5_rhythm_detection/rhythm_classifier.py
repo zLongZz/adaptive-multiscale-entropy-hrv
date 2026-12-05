@@ -1,4 +1,3 @@
-"""Provides rhythm classifier functions for the ECG-to-entropy pipeline."""
 import numpy as np
 from typing import Dict, List, Any, Tuple
 from scipy import stats
@@ -24,6 +23,7 @@ except ImportError:
     _CONFIG_AVAILABLE = False
 
 class RhythmClassifier:
+
     VALID_POLICIES = {'non_entropy_v2', 'legacy_entropy_rules'}
 
     def __init__(self, prr31_threshold: float=None, cosen_threshold_balanced: float=None, cosen_sinus_hv: float=None, cv_sinus_hv: float=None, cv_threshold_sensitive: float=None, cv_threshold_specific: float=None, subwindow_60s: bool=None, subwindow_30beat: bool=None, classification_policy: str='non_entropy_v2'):
@@ -155,27 +155,66 @@ class RhythmClassifier:
     def classify_rhythm(self, rr: np.ndarray, rr_ts: np.ndarray=None) -> Dict[str, Any]:
         prr31 = self.compute_pRR31(rr, rr_ts)
         cv = self.compute_CV(rr)
-        cosen = np.nan if self.classification_policy == 'non_entropy_v2' else self.compute_CoSEn(rr)
+                                        
+        cosen = (
+            np.nan
+            if self.classification_policy == 'non_entropy_v2'
+            else self.compute_CoSEn(rr)
+        )
         features = {'pRR31': prr31, 'cosen': cosen, 'cv': cv}
         if self.classification_policy == 'non_entropy_v2':
             return self._classify_non_entropy_v2(prr31, cv, features)
         return self._classify_legacy(prr31, cosen, cv, features)
 
-    def _classify_non_entropy_v2(self, prr31: float, cv: float, features: Dict[str, float]) -> Dict[str, Any]:
-        pass
-        common = {'features': features, 'score_type': 'rule_score_not_probability', 'classification_policy': self.classification_policy}
+    def _classify_non_entropy_v2(
+        self,
+        prr31: float,
+        cv: float,
+        features: Dict[str, float],
+    ) -> Dict[str, Any]:
+        pass                                                                     
+        common = {
+            'features': features,
+            'score_type': 'rule_score_not_probability',
+            'classification_policy': self.classification_policy,
+        }
         if prr31 >= self.prr31_threshold and cv >= self.cv_threshold_sensitive:
-            return {'rhythm_type': 'AFib', 'confidence': 0.85, 'method': 'v2_prr31_cv_afib', **common}
+            return {
+                'rhythm_type': 'AFib', 'confidence': 0.85,
+                'method': 'v2_prr31_cv_afib', **common,
+            }
         if cv >= self.cv_threshold_specific and prr31 >= 40.0:
-            return {'rhythm_type': 'AFib', 'confidence': 0.75, 'method': 'v2_cv_prr31_afib', **common}
+            return {
+                'rhythm_type': 'AFib', 'confidence': 0.75,
+                'method': 'v2_cv_prr31_afib', **common,
+            }
         if prr31 < 40.0 and cv < 0.15:
-            return {'rhythm_type': 'Sinus', 'confidence': 0.85, 'method': 'v2_clear_sinus', **common}
+            return {
+                'rhythm_type': 'Sinus', 'confidence': 0.85,
+                'method': 'v2_clear_sinus', **common,
+            }
         if prr31 < self.prr31_threshold and cv < self.cv_threshold_sensitive:
-            return {'rhythm_type': 'Sinus', 'confidence': 0.75, 'method': 'v2_probable_sinus', **common}
-        return {'rhythm_type': 'Uncertain', 'confidence': 0.5, 'method': 'v2_borderline', **common}
+            return {
+                'rhythm_type': 'Sinus', 'confidence': 0.75,
+                'method': 'v2_probable_sinus', **common,
+            }
+        return {
+            'rhythm_type': 'Uncertain', 'confidence': 0.5,
+            'method': 'v2_borderline', **common,
+        }
 
-    def _classify_legacy(self, prr31: float, cosen: float, cv: float, features: Dict[str, float]) -> Dict[str, Any]:
-        common = {'features': features, 'score_type': 'rule_score_not_probability', 'classification_policy': self.classification_policy}
+    def _classify_legacy(
+        self,
+        prr31: float,
+        cosen: float,
+        cv: float,
+        features: Dict[str, float],
+    ) -> Dict[str, Any]:
+        common = {
+            'features': features,
+            'score_type': 'rule_score_not_probability',
+            'classification_policy': self.classification_policy,
+        }
         if prr31 >= self.prr31_threshold:
             if cosen <= self.cosen_threshold_balanced or cv >= self.cv_threshold_specific:
                 return {'rhythm_type': 'AFib', 'confidence': 0.9, 'method': 'rule1_pRR31_validated', **common}

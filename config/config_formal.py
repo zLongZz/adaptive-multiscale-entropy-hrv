@@ -1,4 +1,3 @@
-"""Provides config formal functions for the ECG-to-entropy pipeline."""
 from dataclasses import dataclass, field
 from typing import List, Dict, Tuple, Optional
 from datetime import time
@@ -246,6 +245,8 @@ class FormalExperimentConfig:
     quality: QualityConfig = field(default_factory=QualityConfig)
 
     def __post_init__(self):
+                                      
+                                 
         pass
 
     def save_snapshot(self, output_path: str):
@@ -270,3 +271,7 @@ def load_config() -> FormalExperimentConfig:
     print(f'[INFO] Parallel: {config.performance.enable_parallel}')
     print(f'[INFO] Numba JIT: {config.performance.use_numba_jit}')
     return config
+if __name__ == '__main__':
+    config = load_config()
+    print('\n[TEST] Configuration test passed')
+    print(f'[TEST] Total parameters: ~50')

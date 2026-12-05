@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+*.nbc
+*.nbi
+.pytest_cache/
+.DS_Store
+outputs/
+*.pklstream

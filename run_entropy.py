@@ -1,89 +1,74 @@
-"""Runs the V2.0 ECG-to-entropy extraction pipeline."""
-
+"""Public V3.0 entry point using the unchanged, frozen Layer 1–7 core."""
 import argparse
 import hashlib
 import json
 from datetime import datetime
 from pathlib import Path
 
-from scripts.pipeline_runner import create_loader, run_layer07
+from config.formal_code_lock import assert_formal_code_lock
+from config.formal_run_profile import FORMAL_RUN_PROFILE
+from scripts.formal_run_safety import atomic_write_json, write_batch_state
+from scripts.pipeline_runner import PIPELINE_VERSION, create_loader, run_layer07
+from scripts.validate_formal_run import validate_formal_run
 
 
-def main():
-    parser = argparse.ArgumentParser(description="Extract V2.0 entropy features from ECG CSV and HEA files")
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Extract V3.0 sinus entropy features from ECG CSV/HEA")
     parser.add_argument("--data-root", type=Path, required=True)
     parser.add_argument("--metadata-excel", type=Path, required=True)
     parser.add_argument("--output-root", type=Path, required=True)
     parser.add_argument("--record-id")
     parser.add_argument("--n-processes", type=int, default=1)
-    args = parser.parse_args()
-
+    args = parser.parse_args(argv)
     data_root = args.data_root.expanduser().resolve()
     metadata_excel = args.metadata_excel.expanduser().resolve()
     output_root = args.output_root.expanduser().resolve()
+    package_root = Path(__file__).resolve().parent
     if not data_root.is_dir():
         parser.error(f"Data directory does not exist: {data_root}")
     if not metadata_excel.is_file():
         parser.error(f"Metadata workbook does not exist: {metadata_excel}")
     if args.n_processes < 1:
         parser.error("--n-processes must be positive")
-    package_root = Path(__file__).resolve().parent
-    if output_root == data_root or output_root == package_root or data_root in output_root.parents or package_root in output_root.parents:
+    if (output_root in (data_root, package_root)
+            or data_root in output_root.parents or package_root in output_root.parents):
         parser.error("Output directory must be outside the data and package directories")
-
+    code_lock = assert_formal_code_lock(package_root)
     loader, _ = create_loader(str(data_root), str(metadata_excel))
-    ids = [args.record_id] if args.record_id else [str(item) for item in loader.locator.metadata.index]
-    if args.record_id and args.record_id not in loader.locator.metadata.index.astype(str):
+    available = loader.locator.metadata.index.astype(str)
+    if args.record_id and args.record_id not in available:
         parser.error(f"Record ID is absent from metadata: {args.record_id}")
-    if not ids:
-        parser.error("No records found in metadata")
-
-    batch = output_root / f"entropy_v2_0_{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}"
+    ids = [args.record_id] if args.record_id else list(available)
+    if not ids or len(ids) != len(set(ids)):
+        parser.error("Metadata must contain a nonempty, unique set of recording IDs")
+    # Keep processing fixed without the original study's registry/count gate.
+    processing = dict(FORMAL_RUN_PROFILE.locked_config)
+    batch = output_root / f"entropy_v3_0_{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}"
     batch.mkdir(parents=True, exist_ok=False)
-    result = run_layer07(
-        loader,
-        ids,
-        str(batch),
-        lead_name="II",
-        window_sec=900,
-        batch_description="entropy_v2_0_public",
-        lambda_param=500.0,
-        r_factor=0.15,
-        interpolation_threshold=0.20,
-        min_length=30,
-        min_distance=0.30,
-        n_processes=args.n_processes,
-        skip_detrend=True,
-        quality_tier="sinus_strict",
-        feature_mode="full",
-        write_window_csv=True,
-        export_window_rr=True,
-        export_record_rr_cache=True,
-        rr_detector_mode="robust",
-        rr_chunk_sec=3600.0,
-        rr_chunk_overlap_sec=10.0,
-        rr_polarity_mode="auto",
-        fallback_leads=[],
-        analysis_policy="dual_track_v2",
-        rhythm_classification_policy="non_entropy_v2",
-        primary_duration_hours=20.0,
-        sensitivity_duration_hours=18.0,
-        analysis_duration_policy="first_24h",
-        analysis_duration_hours=24.0,
-        constant_rr_std_epsilon=1e-8,
-        interpolation_variance_ratio_min=0.05,
-        strict_input=True,
-    )
-    source_hash = hashlib.sha256(metadata_excel.read_bytes()).hexdigest()
-    manifest = {
-        "pipeline": "entropy_v2_0_public",
-        "created_at": datetime.now().isoformat(),
-        "metadata_sha256": source_hash,
-        "selected_records": len(ids),
-        "result": result,
-    }
-    (batch / "run_manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2, default=str) + "\n", encoding="utf-8")
-    print(json.dumps({"output": str(batch), "n_success": result.get("n_success"), "n_fail": result.get("n_fail"), "n_windows": result.get("n_windows")}, ensure_ascii=False))
+    atomic_write_json(batch / "selected_ecg_ids.json", ids)
+    atomic_write_json(batch / "run_manifest.json", {
+        "public_version": "3.0.0", "pipeline_version": PIPELINE_VERSION,
+        "created_at": datetime.now().isoformat(), "formal_code_lock": code_lock,
+        "metadata_sha256": hashlib.sha256(metadata_excel.read_bytes()).hexdigest(),
+        "selected_records": len(ids), "processing_parameters": processing,
+        "original_cohort_preflight": False,
+    })
+    write_batch_state(batch, "running")
+    try:
+        result = run_layer07(loader, ids, str(batch / "stage1_layer07"),
+                             batch_description="entropy_v3_0_public",
+                             n_processes=args.n_processes, feature_mode="full",
+                             strict_input=True, **processing)
+        atomic_write_json(batch / "entropy_extraction_summary.json", result)
+        acceptance = validate_formal_run(batch, raise_on_failure=True)
+        write_batch_state(batch, "completed", acceptance=acceptance["status"])
+    except Exception as exc:
+        write_batch_state(batch, "failed", error=f"{type(exc).__name__}: {exc}")
+        raise
+    print(json.dumps({"output": str(batch), "acceptance": acceptance["status"],
+                      "n_success": result.get("n_success"), "n_fail": result.get("n_fail"),
+                      "n_windows": result.get("n_windows")}, ensure_ascii=False))
+    return batch
 
 
 if __name__ == "__main__":

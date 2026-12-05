@@ -1,4 +1,3 @@
-"""Provides quality profiles functions for the ECG-to-entropy pipeline."""
 from dataclasses import dataclass
 from typing import Tuple, Dict, Optional
 
