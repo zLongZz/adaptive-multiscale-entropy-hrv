@@ -254,7 +254,7 @@ def run_preflight(
         },
         "notes": [
             "Duration counts are descriptive only; they do not alter the locked 20h primary or 18h sensitivity definitions.",
-            "Preflight checks all 2011 registry records even when a validation ID subset is selected for execution.",
+            f"Preflight checks all {profile.expected_record_count} registry records even when a validation ID subset is selected for execution.",
         ],
     }
     atomic_write_json(output_path, report)

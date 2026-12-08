@@ -1,5 +1,14 @@
 # Changelog
 
+## V3.1.0 — 2026-12-08
+
+Build `entropy_v3_1_review_admission_20261208`.
+
+- Route previously uncertain windows using minute-level agreement or an independent assessment of the whole window. A conflicting or unreadable independent assessment withholds the window. Keep primary sinus and exploratory AF-like outputs separate.
+- Expose optional whole-window assessments through the public launcher. Window audits record the review disposition, evidence ID, feature QC and final admission.
+- The accepted study build passed 95 core tests and original-cohort preflight for 2,010 Holter recordings from 1,821 participants. End-to-end comparisons against the tested candidate covered a two-record default run (380 nominal windows) and a two-record evidence-input run (374). Both matched on feature-window admission, track assignments and all 27 numeric entropy/DFA feature columns compared.
+- Full-cohort V3.1 feature extraction and independent human validation of newly admitted windows were pending at build acceptance. The separate experimental R-peak repair pilot is outside this build.
+
 ## V3.0.0 — 2026-12-05
 
 Frozen build: `entropy_v3_0_formal_minimal_20261205`.

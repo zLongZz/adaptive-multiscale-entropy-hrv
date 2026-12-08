@@ -11,18 +11,18 @@ from typing import Any
 class FormalRunProfile:
     pass                                                                       
 
-    profile_id: str = "segment_first_window_review_v3_0_20261125"
+    profile_id: str = "entropy_v3_1_cohort_2010_20261208"
     expected_metadata_sha256: str = (
-        "6b9423b5a785a33e05d883e0d4677156bc4065771aaef69274b2144af9672f33"
+        "d1fa2f2f2656fd948476175ee335137b58e4f73c98d50371dd6779f72f2861f8"
     )
-    expected_record_count: int = 2011
+    expected_record_count: int = 2010
     expected_patient_count: int = 1821
     minimum_free_disk_gib: float = 30.0
 
     @property
     def expected_nyha_counts(self) -> dict[str, int]:
         return {
-            "NYHA_0": 679,
+            "NYHA_0": 678,
             "NYHA_I": 404,
             "NYHA_II": 530,
             "NYHA_III": 234,
@@ -32,7 +32,7 @@ class FormalRunProfile:
     @property
     def expected_center_counts(self) -> dict[str, int]:
         return {
-            "中山大学孙逸仙纪念医院": 1289,
+            "中山大学孙逸仙纪念医院": 1288,
             "中国医学科学院北京阜外医院": 207,
             "上海交通大学瑞金医院": 197,
             "复旦大学附属中山医院": 163,

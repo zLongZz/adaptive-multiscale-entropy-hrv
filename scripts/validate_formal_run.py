@@ -312,8 +312,9 @@ def _check_rhythm_review(audit, check):
     check("window_review_schema", not missing, missing=missing)
     if missing:
         return
-    classified = audit["layer3_eligible"].eq(True) & audit["rhythm_type"].notna()
-    gray = classified & audit["rhythm_type"].eq("Uncertain")
+    initial = audit.get("initial_rhythm", audit["rhythm_type"])
+    classified = audit["layer3_eligible"].eq(True) & initial.notna()
+    gray = classified & initial.eq("Uncertain")
     known = classified & ~gray
     source = audit["review_source"]
     call = audit["review_rhythm"]
@@ -355,10 +356,28 @@ def _check_rhythm_review(audit, check):
         n_scored=int(scored.sum()),
         n_mismatches=int((~audit.loc[scored, "review_rhythm"].eq(expected)).sum()),
     )
-    check(
-        "gray_review_excluded_from_entropy",
-        not audit.loc[gray, ["entropy_eligible", "sinus_entropy_usable"]].eq(True).any().any(),
-    )
+    # Old fixtures and pre-revision batches have no operational review route.
+    if "initial_rhythm" not in audit:
+        check("gray_review_excluded_from_entropy",
+              not audit.loc[gray, ["entropy_eligible", "sinus_entropy_usable"]].eq(True).any().any())
+    else:
+        released = gray & audit.entropy_eligible.eq(True)
+        check("initial_rhythm_present_on_classifiable_windows", initial.notna().eq(audit["rhythm_type"].notna()).all())
+        independent = audit.review_evidence_id.notna()
+        corroborated = ((~independent & audit.review_minute_agreement.eq(call)
+                         & audit.review_disposition.eq("minute_supported"))
+                        | (independent & audit.review_evidence_label.eq(call)
+                           & audit.review_disposition.eq("waveform_confirmed")))
+        check("review_evidence_required_for_admission", corroborated[released].all())
+        technical = audit.feature_qc_pass.eq(True) & gray & call.isin(["Sinus", "AFib"])
+        check("review_qc_and_admission_accounted", released.equals(technical & corroborated))
+        check("effective_rhythm_matches_review", audit.loc[classified, "rhythm_type"].eq(call[classified]).all())
+        check("review_release_completed_qc",
+              (scored & call.isin(["Sinus", "AFib"]) & audit.rhythm_quality.eq("accepted")
+               & audit.layer6_input_eligible.eq(True) & audit.rcmse_quality.eq("valid")
+               & audit.reject_reason.fillna("").eq(""))[released].all()
+              and audit.loc[released & call.eq("Sinus"), "sinus_entropy_usable"].eq(True).all()
+              and audit.loc[released & call.eq("AFib"), "analysis_track"].eq("af_like_exploratory_v3").all())
     start = audit["review_5min_start_sec"]
     end = audit["review_5min_end_sec"]
     present = start.notna()

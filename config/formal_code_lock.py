@@ -17,7 +17,7 @@ from typing import Any, Iterable
 
 
 FORMAL_CODE_LOCK_SCHEMA = "formal_code_lock_v1"
-FORMAL_CODE_LOCK_ID = "entropy_v3_0_formal_minimal_lock_20261205"
+FORMAL_CODE_LOCK_ID = "entropy_v3_1_review_admission_lock_20261208"
 FORMAL_CODE_LOCK_FILENAME = "FORMAL_CODE_LOCK.json"
 LOCKED_SOURCE_ROOTS = ("config", "modules", "scripts")
 
@@ -171,7 +171,7 @@ def build_active_parameter_snapshot() -> dict:
             "layer5_window_review": {
                 "policy": REVIEW_POLICY,
                 "model_sha256": MODEL_SHA256,
-                "output_use": "screening_candidates_only",
+                "output_use": "review_then_rr_qc_then_minute_consensus_or_whole_waveform_evidence",
             },
             "layer5_rhythm": {
                 "processor": rhythm,

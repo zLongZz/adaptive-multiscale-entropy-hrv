@@ -85,6 +85,7 @@ class EntropyExtractionConfig:
     analysis_duration_hours: float = 24.0
     constant_rr_std_epsilon: float = 1e-8
     interpolation_variance_ratio_min: float = 0.05
+    whole_window_evidence_csv: Optional[str] = None
     ecg_ids_file: Optional[str] = None
     resume_dir: Optional[str] = None
     formal_mode: bool = False
@@ -137,6 +138,7 @@ def _build_config(args: argparse.Namespace) -> EntropyExtractionConfig:
         analysis_duration_hours=args.analysis_duration_hours,
         constant_rr_std_epsilon=args.constant_rr_std_epsilon,
         interpolation_variance_ratio_min=args.interpolation_variance_ratio_min,
+        whole_window_evidence_csv=args.whole_window_evidence_csv,
         ecg_ids_file=args.ecg_ids_file,
         resume_dir=args.resume_dir,
         formal_mode=args.formal_mode,
@@ -346,6 +348,7 @@ def run_entropy_extraction(cfg: EntropyExtractionConfig) -> dict:
         "duration_truncation_tolerance_seconds": DURATION_TRUNCATION_TOLERANCE_SECONDS,
         "created_at": datetime.now().isoformat(),
         "command": sys.argv,
+        "whole_window_evidence_sha256": _sha256_file(Path(cfg.whole_window_evidence_csv)) if cfg.whole_window_evidence_csv else None,
         "working_directory": str(Path.cwd()),
         "interpreter": sys.executable,
         "python_version": platform.python_version(),
@@ -463,6 +466,7 @@ def run_entropy_extraction(cfg: EntropyExtractionConfig) -> dict:
             skip_detrend=cfg.skip_detrend,
             quality_tier=cfg.quality_tier,
             feature_mode="full",
+            whole_window_evidence_csv=cfg.whole_window_evidence_csv,
             write_window_csv=cfg.write_window_csv,
             export_window_rr=cfg.export_window_rr,
             export_record_rr_cache=cfg.export_record_rr_cache,
@@ -546,7 +550,7 @@ def run_entropy_extraction(cfg: EntropyExtractionConfig) -> dict:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="V3.0 Layers 1–7: segment-first entropy and window rhythm review")
+    parser = argparse.ArgumentParser(description="V3.1 Layers 1–7: segment-first entropy with reviewed-window admission")
     parser.add_argument("--data-root", required=True)
     parser.add_argument("--metadata-excel", required=True)
     parser.add_argument("--output-root", required=True)
@@ -554,7 +558,7 @@ def main() -> None:
     parser.add_argument(
         "--formal-mode",
         action="store_true",
-        help="Lock the 2011-record segment-first profile, run full preflight, and require output acceptance",
+        help=f"Lock the {FORMAL_RUN_PROFILE.expected_record_count}-record segment-first profile, run full preflight, and require output acceptance",
     )
     parser.add_argument(
         "--preflight-only",
@@ -629,6 +633,7 @@ def main() -> None:
         default=None,
         help="Optional JSON or one-ID-per-line file overriding random/all sampling",
     )
+    parser.add_argument("--whole-window-evidence-csv", default=None)
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
 

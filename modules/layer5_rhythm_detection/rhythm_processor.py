@@ -21,6 +21,11 @@ class RhythmProcessor:
         rr = np.asarray(window['rr'], dtype=float)
         rr_ts = window.get('rr_ts', None)
         rhythm_result = self.classifier.classify_rhythm(rr, rr_ts)
+        return self.process_classified_window(window, rhythm_result)
+
+    def process_classified_window(self, window, rhythm_result):
+        rr = np.asarray(window["rr"], dtype=float)
+        rr_ts = window.get("rr_ts")
         rhythm_type = rhythm_result['rhythm_type']
         confidence = rhythm_result['confidence']
         features = rhythm_result['features']

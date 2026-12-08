@@ -1,4 +1,5 @@
 """Check the public launcher without a clinical dataset or cohort-specific gate."""
+import hashlib
 import json
 import tempfile
 import unittest
@@ -49,6 +50,21 @@ class PublicEntrypointTests(unittest.TestCase):
             self.assertEqual(manifest['selected_records'], 1)
             self.assertFalse(manifest['original_cohort_preflight'])
             self.assertEqual(json.loads((batch / 'selected_ecg_ids.json').read_text()), ['synthetic'])
+
+    def test_optional_evidence_is_forwarded_and_fingerprinted(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            args, output, loader = self.inputs(root)
+            evidence = root / 'evidence.csv'
+            evidence.write_text('ecg_id,start_time,end_time,label,evidence_id\n'
+                                'synthetic,0,900,Sinus,review-1\n')
+            with patch.object(run_entropy, 'create_loader', return_value=(loader, None)), patch.object(
+                run_entropy, 'run_layer07', return_value={}
+            ) as process, patch.object(run_entropy, 'validate_formal_run', return_value={'status': 'pass'}):
+                batch = run_entropy.main(args + ['--whole-window-evidence-csv', str(evidence)])
+            self.assertEqual(process.call_args.kwargs['whole_window_evidence_csv'], str(evidence))
+            manifest = json.loads((batch / 'run_manifest.json').read_text())
+            self.assertEqual(manifest['whole_window_evidence_sha256'], hashlib.sha256(evidence.read_bytes()).hexdigest())
 
     def test_failed_attempt_is_recorded_and_not_marked_completed(self):
         with tempfile.TemporaryDirectory() as tmp:

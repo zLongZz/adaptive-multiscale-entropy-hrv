@@ -1,4 +1,4 @@
-"""Public V3.0 entry point using the unchanged, frozen Layer 1–7 core."""
+"""Public V3.1 entry point using the unchanged, frozen Layer 1–7 core."""
 import argparse
 import hashlib
 import json
@@ -13,12 +13,14 @@ from scripts.validate_formal_run import validate_formal_run
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Extract V3.0 sinus entropy features from ECG CSV/HEA")
+    parser = argparse.ArgumentParser(description="Extract V3.1 sinus entropy features from ECG CSV/HEA")
     parser.add_argument("--data-root", type=Path, required=True)
     parser.add_argument("--metadata-excel", type=Path, required=True)
     parser.add_argument("--output-root", type=Path, required=True)
     parser.add_argument("--record-id")
     parser.add_argument("--n-processes", type=int, default=1)
+    parser.add_argument("--whole-window-evidence-csv", type=Path,
+                        help="Optional independent rhythm assessments keyed by recording and window")
     args = parser.parse_args(argv)
     data_root = args.data_root.expanduser().resolve()
     metadata_excel = args.metadata_excel.expanduser().resolve()
@@ -33,6 +35,9 @@ def main(argv=None):
     if (output_root in (data_root, package_root)
             or data_root in output_root.parents or package_root in output_root.parents):
         parser.error("Output directory must be outside the data and package directories")
+    evidence = args.whole_window_evidence_csv
+    if evidence is not None and not evidence.is_file():
+        parser.error(f"Evidence file does not exist: {evidence}")
     code_lock = assert_formal_code_lock(package_root)
     loader, _ = create_loader(str(data_root), str(metadata_excel))
     available = loader.locator.metadata.index.astype(str)
@@ -43,21 +48,23 @@ def main(argv=None):
         parser.error("Metadata must contain a nonempty, unique set of recording IDs")
     # Keep processing fixed without the original study's registry/count gate.
     processing = dict(FORMAL_RUN_PROFILE.locked_config)
-    batch = output_root / f"entropy_v3_0_{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}"
+    batch = output_root / f"entropy_v3_1_{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}"
     batch.mkdir(parents=True, exist_ok=False)
     atomic_write_json(batch / "selected_ecg_ids.json", ids)
     atomic_write_json(batch / "run_manifest.json", {
-        "public_version": "3.0.0", "pipeline_version": PIPELINE_VERSION,
+        "public_version": "3.1.0", "pipeline_version": PIPELINE_VERSION,
         "created_at": datetime.now().isoformat(), "formal_code_lock": code_lock,
         "metadata_sha256": hashlib.sha256(metadata_excel.read_bytes()).hexdigest(),
         "selected_records": len(ids), "processing_parameters": processing,
+        "whole_window_evidence_sha256": hashlib.sha256(evidence.read_bytes()).hexdigest() if evidence else None,
         "original_cohort_preflight": False,
     })
     write_batch_state(batch, "running")
     try:
         result = run_layer07(loader, ids, str(batch / "stage1_layer07"),
-                             batch_description="entropy_v3_0_public",
+                             batch_description="entropy_v3_1_public",
                              n_processes=args.n_processes, feature_mode="full",
+                             whole_window_evidence_csv=str(evidence) if evidence else None,
                              strict_input=True, **processing)
         atomic_write_json(batch / "entropy_extraction_summary.json", result)
         acceptance = validate_formal_run(batch, raise_on_failure=True)

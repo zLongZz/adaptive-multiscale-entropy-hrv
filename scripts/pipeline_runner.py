@@ -25,6 +25,7 @@ from modules.layer3_segmentation.peak_coverage import (
 )
 from scripts.formal_run_safety import create_fresh_output_directory
 from modules.layer5_rhythm_detection import RhythmProcessor, SinusConfidenceScorer
+from modules.layer5_rhythm_detection.review_admission import load_whole_window_evidence, evidence_disposition, RELEASE_EVIDENCE
 from modules.layer5_rhythm_detection.window_review import REVIEW_COLUMNS, score_uncertain_windows
 from modules.layer6_features import FeatureProcessor
 from modules.layer7_aggregation import (
@@ -40,7 +41,7 @@ from modules.layer7_aggregation.record_eligibility import ELIGIBILITY_POLICY_ID
 
 from modules.layer7_aggregation.segment_first import STATUS_FLAGS, WINDOW_FLAGS, annotate_windows
 
-PIPELINE_VERSION = "entropy_v3_0_formal_minimal_20261205"
+PIPELINE_VERSION = "entropy_v3_1_review_admission_20261208"
 DURATION_TRUNCATION_TOLERANCE_SECONDS = 1.0
 
 
@@ -94,6 +95,12 @@ WINDOW_AUDIT_COLUMNS = [
     "layer3_reject_reason",
     *PEAK_COVERAGE_COLUMNS,
     "rhythm_type",
+    "initial_rhythm",
+    "initial_method",
+    "review_disposition",
+    "review_evidence_id",
+    "review_evidence_label",
+    "feature_qc_pass",
     "review_source",
     *REVIEW_COLUMNS,
     "rhythm_type_legacy",
@@ -164,6 +171,20 @@ def _attach_window_review(audit_rows, rr_raw, rr_ts_raw, *, supported_profile):
             source = ("minute_then_triage5" if np.isfinite(evidence["review_sinus_score"])
                       else "insufficient_rr_for_review")
             row.update(evidence, review_source=source)
+
+
+def final_decision(initial, audit):
+    """Return the operational rhythm while retaining both sources in the audit."""
+    if initial["rhythm_type"] != "Uncertain" or audit["review_source"] != "minute_then_triage5":
+        return initial
+    label = audit["review_rhythm"]
+    if label == "Uncertain":
+        return initial
+    field = {"Sinus": "review_sinus_score", "AFib": "review_af_score",
+             "MixedOrOther": "review_mixed_score"}[label]
+    source = "minute_agreement" if audit["review_minute_agreement"] == label else "whole_window_triage"
+    return dict(initial, rhythm_type=label, method=source, confidence=audit[field],
+                score_type="frozen_review_support")
 
 
 def _build_rhythm_only_features(window: dict, rr_final: np.ndarray) -> dict:
@@ -688,6 +709,7 @@ def run_layer07(
     interpolation_variance_ratio_min: float = 0.05,
     resume: bool = False,
     strict_input: bool = False,
+    whole_window_evidence_csv: str | None = None,
 ) -> dict:
     pass                                
     from modules.core.utils import get_optimal_n_processes
@@ -700,6 +722,7 @@ def run_layer07(
     if analysis_duration_policy not in {"first_24h", "full_record"}:
         raise ValueError("analysis_duration_policy must be first_24h or full_record")
 
+    evidence_map = load_whole_window_evidence(whole_window_evidence_csv)
     compute_full_features = feature_mode == "full"
     qc = get_quality_config(quality_tier)
     if min_beats is None:
@@ -1070,6 +1093,18 @@ def run_layer07(
                 audit_rows.append(audit)
                 audit_by_index[row["window_idx"]] = audit
 
+            initial_calls = {}
+            for window in candidate_windows:
+                idx = window["window_idx"]
+                initial = rhythm_processor.classifier.classify_rhythm(window["rr"], window.get("rr_ts"))
+                initial_calls[idx] = initial
+                audit_by_index[idx].update(rhythm_type=initial["rhythm_type"], initial_rhythm=initial["rhythm_type"],
+                                           initial_method=initial["method"])
+            _attach_window_review(
+                audit_rows, rr_raw, rr_ts_raw,
+                supported_profile=(window_sec == 900 and selected_lead == lead_name == "II"
+                                   and rhythm_classification_policy == "non_entropy_v2"),
+            )
             for window in candidate_windows:
                 audit = audit_by_index[window["window_idx"]]
                 try:
@@ -1078,7 +1113,13 @@ def run_layer07(
                         if detrending is not None
                         else window["rr"]
                     )
-                    rhythm_result = rhythm_processor.process_window(window)
+                    decision = final_decision(initial_calls[window["window_idx"]], audit)
+                    evidence = evidence_map.get((str(ecg_id), window["start_time"], window["end_time"]))
+                    disposition = evidence_disposition(audit, evidence)
+                    audit.update(review_disposition=disposition, feature_qc_pass=False,
+                                 review_evidence_label=evidence[0] if evidence else None,
+                                 review_evidence_id=evidence[1] if evidence else None)
+                    rhythm_result = rhythm_processor.process_classified_window(window, decision)
                     rhythm_type = rhythm_result.get("rhythm_type", "Unknown")
                     confidence = float(rhythm_result.get("confidence", 0.0))
                     rhythm_quality = rhythm_result.get("quality", "unknown")
@@ -1086,9 +1127,7 @@ def run_layer07(
                     audit.update(
                         {
                             "rhythm_type": rhythm_type,
-                            "rhythm_type_legacy": rhythm_result.get(
-                                "rhythm_type_legacy", rhythm_type
-                            ),
+                            "rhythm_type_legacy": audit["initial_rhythm"],
                             "rhythm_label_semantic": rhythm_result.get(
                                 "rhythm_label_semantic", rhythm_type
                             ),
@@ -1168,6 +1207,8 @@ def run_layer07(
                             if rhythm_type == "Uncertain"
                             else "analysis_policy_rejected"
                         )
+                        if rhythm_type == "MixedOrOther":
+                            reason = "review_mixed_or_other"
                         audit.update({"reject_stage": "layer5", "reject_reason": reason})
                         rejection_counts[reason] += 1
                         continue
@@ -1266,6 +1307,11 @@ def run_layer07(
                         )
                         features = _build_rhythm_only_features(window, rr_final)
 
+                    audit["feature_qc_pass"] = compute_full_features
+                    if disposition not in RELEASE_EVIDENCE:
+                        audit.update(reject_stage="review_evidence", reject_reason=disposition)
+                        rejection_counts[disposition] += 1
+                        continue
                     rr_diagnostics = rr_result.get("diagnostics", {})
                     rr_quality = rr_result.get("quality", {})
                     features.update(
@@ -1274,6 +1320,11 @@ def run_layer07(
                             "lead": selected_lead,
                             "analysis_track": analysis_track,
                             "analysis_track_legacy": analysis_track_legacy,
+                            "initial_rhythm": audit["initial_rhythm"],
+                            "initial_method": audit["initial_method"],
+                            "review_disposition": disposition,
+                            "review_evidence_id": audit["review_evidence_id"],
+                            "review_source": audit["review_source"],
                             "is_death": sample_data.get("is_death", 0),
                             "timestamp_valid": True,
                             "hea_duration_seconds": hea_duration,
@@ -1283,9 +1334,7 @@ def run_layer07(
                             "sampling_rate_source": fs_source,
                             "hea_n_leads": hea_info.get("n_leads"),
                             "rhythm_type": rhythm_type,
-                            "rhythm_type_legacy": rhythm_result.get(
-                                "rhythm_type_legacy", rhythm_type
-                            ),
+                            "rhythm_type_legacy": audit["initial_rhythm"],
                             "rhythm_label_semantic": rhythm_result.get(
                                 "rhythm_label_semantic", rhythm_type
                             ),
@@ -1370,11 +1419,6 @@ def run_layer07(
                     if n_window_errors <= 3:
                         print(f"\n    [WARN] window {window['window_idx']}: {exc}")
 
-            _attach_window_review(
-                audit_rows, rr_raw, rr_ts_raw,
-                supported_profile=(window_sec == 900 and selected_lead == lead_name == "II"
-                                   and rhythm_classification_policy == "non_entropy_v2"),
-            )
             audit_df = pd.DataFrame(audit_rows).reindex(columns=WINDOW_AUDIT_COLUMNS)
             audit_df = annotate_windows(audit_df, step_seconds=segmenter.step_sec)
             _append_dataframe_csv(window_audit_csv, audit_df, WINDOW_AUDIT_COLUMNS)
